@@ -125,3 +125,13 @@ test("T37 D7: 'such as' and 'like' examples don't hide the ingredient", () => {
   assert.equal(parseIngredientLine("2 cups greens, such as kale").name, "green");
   assert.equal(parseIngredientLine("1 cup hard cheese such as parmesan").name, "hard cheese");
 });
+
+test("T71 D9-D11: a kind of an ingredient is covered by the general name, '&' and pasta water are staples", () => {
+  assert.equal(lineCovered(parseIngredientLine("12 oz spaghetti"), ["pasta"]), true);
+  assert.equal(lineUses(parseIngredientLine("1 lb penne"), "pasta"), true);
+  assert.equal(lineUses(parseIngredientLine("1 cup shredded mozzarella"), "cheese"), true);
+  assert.equal(lineCovered(parseIngredientLine("Salt & pepper"), ["egg"]), true);
+  assert.equal(lineCovered(parseIngredientLine("1/2 cup reserved pasta water"), ["egg"]), true);
+  assert.equal(lineUses(parseIngredientLine("1 lb spaghetti"), "spaghetti"), true);
+  assert.equal(lineUses(parseIngredientLine("1 lb pasta"), "spaghetti"), false, "general doesn't cover specific");
+});

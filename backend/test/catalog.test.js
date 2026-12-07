@@ -179,3 +179,12 @@ test("T49 an NVIDIA API error status becomes a thrown error the caller can fall 
   const fetchImpl = async () => new Response("gone", { status: 410 });
   await assert.rejects(chatJson({ system: "s", user: "u", fetchImpl }), /status 410/);
 });
+
+test("T70 D8: a fractional time limit is accepted (search time left is never a whole number)", async () => {
+  process.env.NVIDIA_API_KEY ??= "test-key";
+  const fetchImpl = async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal);
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  };
+  assert.deepEqual(await chatJson({ system: "s", user: "u", timeoutMs: 1190.59, fetchImpl }), {});
+});

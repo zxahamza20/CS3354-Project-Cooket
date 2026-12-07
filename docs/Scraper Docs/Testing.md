@@ -18,6 +18,8 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | Strict mode lets through recipes needing things the user doesn't have | High. Breaks the strict-mode promise in P1 1.3 | T12 to T15, T18 |
 | Measurements parsed wrongly | Medium. Wrong quantities shown (FR-04) | T1 to T6, T36 |
 | A blocked page, timeout or recipe with missing fields crashes or fails the search | High. The user gets an error instead of the recipes that did work | T25 to T30, T34 |
+| The AI invents recipes, is tricked by text on a website, or is down | High. Breaks CON-01, or every search fails | T47, T49, T52 to T58, T63 |
+| Searches take longer than 3 s | High. QR-01 | T61, T72, plus the live measurement in QR-01.md |
 
 ## Test inventory and oracle sources (P3 4.3)
 
@@ -72,6 +74,29 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | T47 | Model reply parsing | JSON inside code fences or prose parsed, no JSON throws | SD-08 (the agent must survive bad replies) |
 | T48 | NVIDIA request format | temperature 0, system then user message, embeddings ordered by index | NVIDIA API (OpenAI-compatible) reference |
 | T49 | NVIDIA error | Status 410 is thrown so the caller can fall back | SD-08 |
+| T50 | Planner reply cleaning | Strings only, "recipe" added, duplicates and one-word queries dropped, at most 3 | SD-08 |
+| T51 | Plain query first | Plain query, then the AI queries, no repeat | SD-08 (a bad plan can't lose the obvious search) |
+| T52 | Planner failure | Falls back to the plain query, never throws | SD-08 |
+| T53 | Unknown judge ids | Dropped, the AI can't add recipes | CON-01 |
+| T54 | Judge value checks | fit clamped to 0..10, missing fit = 5, reason at most 120 chars | SD-08 |
+| T55 | Batching | 5 recipes = 3 calls with batches of 2, a failed batch loses only its own recipes | SD-08 |
+| T56 | Preference filter | keep:false removed, with preferences fit <= 4 removed too | Requirement: real preference filtering, SD-08 |
+| T57 | Filter never empties | If all would be removed, none are | UC-01 4a (show the closest results), SD-08 |
+| T58 | Prompt injection | One closing tag only, brackets stripped, text capped | SD-08, OWASP LLM01 (prompt injection) |
+| T59 | Catalog answer | 3 full matches answered from the catalog, one background refresh, none inside cooldown | ADR-02, SD-09 |
+| T60 | Live search | New recipe returned and stored | ADR-02, SD-09 |
+| T61 | Time budget | Returns within budget + 150 ms with a 1.5 s page, slow page stored later | QR-01, SD-09 |
+| T62 | AI filtering end to end | Cake removed for "soup", reason reported | Requirement: real preference filtering |
+| T63 | AI down or off | Results still returned, preference words rank them | SD-08 fallback, R1-style degradation |
+| T64 | Planner queries used | Both queries searched, dishes reported | SD-08 |
+| T65 | Strict end to end | Quiche (pie crust) removed | P1 1.3 |
+| T66 | Nothing found | Empty list, and recipes using none of the ingredients dropped | UC-01 4a |
+| T67 | Web search throws | Stored results still returned | Requirement: handle failed requests |
+| T68 | Bad requests | 400 messages for missing ingredients, bad mode, bad sort, over 20 ingredients | Scraper.md API contract, UC-01 2a |
+| T69 | Request parsing | [brackets], duplicates removed, blank preferences ignored | Scraper.md API contract |
+| T70 | Fractional timeout | Accepted | Regression for D8 |
+| T71 | Kinds of ingredients, "&", pasta water | spaghetti covered by pasta, salt & pepper and pasta water are staples | P1 1.3, regression for D9 to D11 |
+| T72 | Grace wait | Waits for the first full match (about 0.9 s), never past the hard limit | SD-09 |
 
 The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written by hand from the definition at the top of that file before the matcher was run against them. They are an oracle from the requirement, not from the code.
 
@@ -88,6 +113,14 @@ The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written b
 | D6 | Same run | "1 tube crescent rolls" didn't read "tube" as a unit | Added tube and box units, test T36 |
 | D7 | Same run | "cheese like colby or sharp cheddar" didn't count as using cheese | "such as" and "like" start a note, test T37 |
 
+| D8 | Real end-to-end run (not caught by the fake-AI tests) | `AbortSignal.timeout()` rejects a fractional number of milliseconds, and the time left in a search is a fraction, so every AI judge call failed silently and searches fell back to non-AI ranking | Round the time down, test T70 |
+| D9 | Real strict-mode run (pasta, tomatoes, garlic gave 0 results) | "spaghetti" wasn't covered by "pasta" | Kinds of pasta and cheese map to the general name, test T71 |
+| D10 | Same run | "Salt & pepper" wasn't a staple ("&" was dropped, not read as "and") | "&" becomes "and", test T71 |
+| D11 | Same run | "reserved pasta water" wasn't a staple | "reserved" is a descriptor, pasta water is a staple, test T71 |
+| D12 | Real cold search (beef, potatoes) | A first-ever search returned 0 recipes in 1.4 s, because no page finished before the cut-off | Grace wait for the first full match (SD-09), test T72 |
+
 ## What this suite can't catch (P3 4.6, draft)
 
 The QR-03 set is 100 lines we picked ourselves. After fixing D1 to D4 it scores 100%, so it now partly reflects the matcher it was used to tune. A fresh set from real scraped pages would give an honest accuracy figure. Compounds that aren't on the hand-written list ("shea butter", "rice paper") would be matched wrongly and no test would notice.
+
+The AI tests replace Nemotron with fakes, so they check what our code does with a reply (validation, fallbacks, filtering), not whether the model's judgement is right. Nobody has hand-labelled whether "Spicy Chicken and Rice Bowl" fits "soup". D8 shows the cost: a bug in the real API call, which every fake bypassed, disabled the AI judge entirely, and every test still passed. The live runs in QR-01.md are the only check on the real model. Timing tests use small budgets on the local machine. They show the deadline logic works, not that the real network meets 3 s.

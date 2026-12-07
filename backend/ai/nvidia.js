@@ -17,7 +17,8 @@ async function post(path, body, { timeoutMs, fetchImpl = fetch }) {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
+    // AbortSignal.timeout only accepts whole milliseconds; time left in a search is a fraction (defect D8).
+    signal: AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs))),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");

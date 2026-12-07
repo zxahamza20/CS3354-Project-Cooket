@@ -63,6 +63,7 @@ const DESCRIPTORS = new Set([
   "fresh", "large", "small", "medium", "extra", "big", "heaping", "level", "scant", "about", "approximately",
   "boneless", "skinless", "raw", "whole", "optional", "room", "temperature", "lukewarm", "uncooked", "cooked",
   "of", "a", "an", "the", "plus", "more", "for", "to", "taste", "serving", "garnish", "needed", "desired",
+  "reserved", "dried", "dry",
 ]);
 
 // Different names for the same ingredient (assumption A1). Keys and values are singular, lowercase phrases.
@@ -114,7 +115,8 @@ const STAPLES = new Set([
   "flaky salt", "pepper", "black pepper", "ground black pepper", "ground pepper", "white pepper",
   "peppercorn", "black peppercorn", "salt and pepper", "salt and black pepper", "oil", "olive oil",
   "extra virgin olive oil", "virgin olive oil", "vegetable oil", "canola oil", "cooking oil", "neutral oil",
-  "sunflower oil", "cooking spray", "nonstick cooking spray", "oil spray",
+  "sunflower oil", "cooking spray", "nonstick cooking spray", "oil spray", "pasta water", "cooking water",
+  "hot water", "cold water", "warm water", "salt pepper",
 ]);
 
 // Lowercase, strip accents, and keep letters, digits and spaces only.
@@ -124,6 +126,7 @@ export function simplify(text) {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[’']/g, "")
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
@@ -292,6 +295,22 @@ export function parseIngredientLine(raw) {
   return result;
 }
 
+// Names that are a kind of a more general ingredient: someone with "pasta" has what "spaghetti" needs.
+const KIND_OF = new Map([
+  ...["spaghetti", "penne", "linguine", "fettuccine", "rigatoni", "macaroni", "fusilli", "farfalle", "orzo",
+    "lasagna", "rotini", "ziti", "tagliatelle", "pappardelle", "vermicelli", "spaghettini", "bucatini", "gnocchi",
+    "elbow macaroni", "angel hair"].map((kind) => [kind, "pasta"]),
+  ...["mozzarella", "parmesan", "cheddar", "feta", "ricotta", "gouda", "brie", "provolone", "gruyere", "pecorino",
+    "halloumi", "paneer", "monterey jack", "colby", "swiss", "goat cheese", "blue cheese"].map((kind) => [kind, "cheese"]),
+]);
+
+function generalName(name) {
+  for (const [kind, general] of KIND_OF) {
+    if (name === kind || name.endsWith(` ${kind}`)) return general;
+  }
+  return null;
+}
+
 // The parts a line accepts: "butter or margarine" -> ["butter or margarine", "butter", "margarine"].
 // "and" splits too, so "salt and pepper" is two staples; the whole name is kept for "half and half".
 export function nameAlternatives(name) {
@@ -299,7 +318,8 @@ export function nameAlternatives(name) {
     .split(/\s+(?:or|and)\s+/)
     .map((part) => part.trim())
     .filter(Boolean);
-  return [...new Set([name, ...parts])].filter(Boolean);
+  const general = [name, ...parts].map(generalName).filter(Boolean);
+  return [...new Set([name, ...parts, ...general])].filter(Boolean);
 }
 
 // Words that name a part of an ingredient. "chicken" is used by "chicken thighs" and "garlic" by

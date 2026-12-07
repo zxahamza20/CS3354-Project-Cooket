@@ -59,21 +59,32 @@ export function toResult(recipe, ingredients) {
   };
 }
 
+// FR-03 "popular": the source site's rating, weighted by how many people rated it (P2 Q7 assumption).
+export function popularity(recipe) {
+  const { value, count } = recipe.rating ?? {};
+  return Number.isFinite(value) ? value * Math.log10(1 + (count ?? 1)) : 0;
+}
+
 // Orders by matchScore, then preference fit (AI judgement if there is one, else preference words found),
-// then fewer extra ingredients needed.
-export function rankRecipes(recipes, { ingredients, flavor, foodtype, texture, mode }) {
+// then fewer extra ingredients needed. sort: "popular" puts site rating before preference fit (FR-03).
+export function rankRecipes(recipes, { ingredients, flavor, foodtype, texture, mode, sort }) {
   const terms = [flavor, foodtype, texture].flat().filter(Boolean);
   const candidates =
     mode === "strict" ? recipes.filter((recipe) => isStrictMatch(recipe, ingredients)) : recipes;
+  // If the AI judged some recipes but not others (a failed batch), the others count as neutral (5 of 10)
+  // rather than being compared on a different scale.
+  const anyJudged = candidates.some((recipe) => recipe.ai);
 
   return candidates
     .map((recipe) => ({
       result: toResult(recipe, ingredients),
-      fit: recipe.ai?.fit ?? countTerms(recipe, terms),
+      fit: recipe.ai?.fit ?? (anyJudged ? 5 : countTerms(recipe, terms)),
+      popularity: popularity(recipe),
     }))
     .sort(
       (a, b) =>
         b.result.matchScore - a.result.matchScore ||
+        (sort === "popular" ? b.popularity - a.popularity : 0) ||
         b.fit - a.fit ||
         a.result.extraIngredients.length - b.result.extraIngredients.length,
     )
