@@ -8,6 +8,16 @@ import { supabase } from "./supabase";
 
 type SearchState = "idle" | "loading" | "success" | "error";
 
+interface SearchMeta {
+  source: string;
+  ai: {
+    enabled: boolean;
+    judged: number;
+    filteredOut: { title: string; reason: string }[];
+    dishes: string[];
+  };
+}
+
 const initialMessage = "";
 
 export default function App() {
@@ -19,6 +29,8 @@ export default function App() {
   const [state, setState] = useState<SearchState>("idle");
 
   const [message, setMessage] = useState(initialMessage);
+
+  const [meta, setMeta] = useState<SearchMeta | null>(null);
 
   const ingredientInput = useRef<HTMLTextAreaElement>(null);
 
@@ -55,6 +67,7 @@ export default function App() {
   async function signOut() {
     await supabase?.auth.signOut();
     setRecipes([]);
+    setMeta(null);
     setState("idle");
     setMessage(initialMessage);
   }
@@ -89,6 +102,7 @@ export default function App() {
     const params = new URLSearchParams({
       ingredients: values.join(","),
       mode: String(data.get("mode")),
+      sort: String(data.get("sort") ?? "best"),
     });
 
     for (const key of ["flavor", "foodtype", "texture"]) {
@@ -100,6 +114,8 @@ export default function App() {
     setState("loading");
 
     setRecipes([]);
+
+    setMeta(null);
 
     setMessage(
       "Searching recipes…",
@@ -122,12 +138,16 @@ export default function App() {
 
       setRecipes(payload.recipes);
 
+      setMeta(payload.meta ?? null);
+
       setState("success");
 
       setMessage(
         payload.recipes.length
           ? "Check each recipe for extra ingredients."
-          : "No recipes found. Try fewer ingredients or Flexible mode.",
+          : String(data.get("mode")) === "strict"
+            ? "No recipes found that use only these ingredients. Try Flexible mode."
+            : "No recipes found. Try fewer ingredients.",
       );
     } catch (error) {
       setState("error");
@@ -318,6 +338,14 @@ export default function App() {
 
             </details>
 
+            <label htmlFor="sort" className="mb-6 block text-xs font-semibold">
+              Sort by
+              <select id="sort" name="sort" className="field" defaultValue="best">
+                <option value="best">Best match</option>
+                <option value="popular">Most popular (site ratings)</option>
+              </select>
+            </label>
+
             <button
               disabled={searching}
               type="submit"
@@ -355,6 +383,29 @@ export default function App() {
           >
             {message}
           </p>
+
+          {state === "success" && meta?.ai.enabled && (
+            <div className="mb-6 rounded-[10px] border border-line bg-sage px-4 py-3 text-[12px] leading-relaxed">
+              <p>
+                Nemotron checked {meta.ai.judged} recipe{meta.ai.judged === 1 ? "" : "s"} against your preferences
+                {meta.ai.dishes.length > 0 && `, and searched for ideas like ${meta.ai.dishes.join(", ")}`}.
+              </p>
+              {meta.ai.filteredOut.length > 0 && (
+                <details className="mt-2">
+                  <summary className="text-xs font-semibold">
+                    {meta.ai.filteredOut.length} recipe{meta.ai.filteredOut.length === 1 ? "" : "s"} filtered out
+                  </summary>
+                  <ul className="mt-2 list-disc pl-5">
+                    {meta.ai.filteredOut.map((item) => (
+                      <li key={item.title}>
+                        <span className="font-semibold">{item.title}</span>: {item.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
 
           <div className="grid gap-5 sm:grid-cols-2">
             {recipes.map((recipe, i) => (

@@ -29,19 +29,19 @@ Open **http://localhost:5173**. Keep the frontend and backend running while sear
 
 1. Enter ingredients separated by commas or choose an example.
 2. Choose Flexible mode to allow extra ingredients, or Strict mode to use the listed ingredients plus water, oil, salt, and pepper.
-3. Optionally enter flavor, food type, and texture preferences.
+3. Optionally enter flavor, food type, and texture preferences, and choose a sort order.
 4. Select Search recipes.
 5. Expand Recipe details to read ingredients and instructions, or follow the original recipe link.
 
-The page displays loading, no-results, and error messages. The Sign up button is a placeholder for future authentication work.
+The page displays loading, no-results, and error messages. Searching requires signing in with Google.
 
 ## Backend connection
 
-The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the returned `recipes` array. See the [scraper documentation](../docs/Scraper.md) for the response format.
+The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, `sort`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the returned `recipes` array and the AI summary from `meta.ai`. See the [scraper documentation](../docs/Scraper%20Docs/Scraper.md) for the response format.
 
 During development, Vite forwards `/api` and `/health` requests to http://localhost:3000. If the backend port changes, update the proxy in `vite.config.ts`.
 
-The match score shows the percentage of the user's ingredients used in a recipe. It does not show whether the user has every ingredient the recipe requires. Preferences currently break ties between recipes with equal scores.
+The match score shows the percentage of the user's ingredients used in a recipe. "Also needs" lists the extra ingredients the recipe requires. Preferences are judged by the Nemotron AI agent: each card shows its preference fit and reason, and recipes that contradict the preferences are filtered out (listed under "filtered out").
 
 ## Commands
 
