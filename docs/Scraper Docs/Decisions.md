@@ -92,13 +92,15 @@ Each entry says what P1/P2 planned, what the code does now, and why. Use these f
 - **P2 said:** ADR-02 searches stored recipes. The old route scraped live with no time limit when fewer than 3 stored recipes used every ingredient (one test took about 6 s, which misses QR-01's 3 s).
 - **Code does:** `backend/search/findRecipes.js` runs each search against a budget (`SEARCH_BUDGET_MS`, default 2800 ms):
   1. Embed the search and retrieve from the catalog (about 0.1 to 0.25 s).
-  2. If at least 3 stored recipes use every ingredient (and pass strict mode), skip the web. A background scrape still runs once per search per 6 hours to grow the catalog.
+  2. If at least 3 stored recipes use every ingredient (and pass strict mode), skip the web. If there are fewer than 10, a background scrape runs, at most once per search per 6 hours, to grow the catalog.
   3. Otherwise search live. The plain query starts at once, and the AI's queries join when the planner answers. Recipes finished by budget minus 1.4 s are used. Pages still loading keep going in the background, and are added to the catalog when they finish.
-  4. If the catalog had no recipe using every ingredient, the search waits past the cut-off for the first live recipe that does, up to `SEARCH_HARD_LIMIT_MS` (7 s).
+  4. If the catalog had nothing usable at all (no stored recipe uses any of the ingredients), the search waits past the cut-off for the first usable live recipe. In flexible mode it may go past the budget, up to `SEARCH_HARD_LIMIT_MS` (5 s). In strict mode it only waits until the budget runs out.
   5. The AI judge gets the time left (never less than 0.5 s), then results are ranked.
-- **Measured (7 Dec 2026, real APIs, home connection):** catalog-answered searches took 1.2 to 1.5 s in total, with all 10 recipes judged. First-ever searches took 1.4 to 2.8 s and returned 1 to 12 recipes. Before the grace wait was added, one first-ever search returned 0 recipes in 1.4 s.
+- **Measured (7 Dec 2026, real APIs, home connection):** see QR-01.md. The rules in steps 2 and 4 were changed twice because of what the 100-search runs showed:
+  - **Run 1, 48% within 3 s.** The wait was "for a recipe using every ingredient, up to 7 s". Random combinations like "mushrooms, onion, milk, tomatoes, salmon, broccoli" have no such recipe, so those searches waited the full 7 s even with good partial matches already found (defect D13). It now waits only when there is nothing usable at all, with a 5 s limit.
+  - **Run 2, 88%.** All 12 slow searches were strict searches waiting past the budget and still returning nothing. Over both runs, waiting gave a strict search a late result 4 times and waited for nothing 12 times, so strict mode now only waits inside the budget.
 - **Why:** QR-01 asks for 3 s on 95% of searches. Answering from the catalog makes repeated and overlapping searches fast. The grace wait trades a few slow first-time searches for not showing "no recipes" when recipes do exist. The seed script (`npm run seed`) fills the catalog with common ingredient combinations, so first-time searches are rare in a demo.
-- **Cost:** A never-seen search can still miss 3 s (up to 7 s). Background scraping uses Tavily credits and NVIDIA calls even after the user has their answer. QR-01 numbers are in QR-01.md.
+- **Cost:** A never-seen flexible search with nothing usable in the catalog can still miss 3 s (up to 5 s). A strict search that would have found a recipe after 3 s now shows "no recipes, try Flexible" instead. Background scraping uses Tavily credits and NVIDIA calls even after the user has their answer. QR-01 numbers are in QR-01.md.
 
 ## SD-10: A workflow agent, not a free-form tool-calling agent
 

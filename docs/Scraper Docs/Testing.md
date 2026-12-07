@@ -96,16 +96,19 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | T69 | Request parsing | [brackets], duplicates removed, blank preferences ignored | Scraper.md API contract |
 | T70 | Fractional timeout | Accepted | Regression for D8 |
 | T71 | Kinds of ingredients, "&", pasta water | spaghetti covered by pasta, salt & pepper and pasta water are staples | P1 1.3, regression for D9 to D11 |
-| T72 | Grace wait | Waits for the first full match (about 0.9 s), never past the hard limit | SD-09 |
+| T72 | Grace wait | Waits for the first usable recipe (about 0.9 s), never past the hard limit | SD-09 |
 | T73 | sort=popular | Equal matches ordered by rating times log(count), unrated last, matchScore still first | FR-03, P2 Q7 assumption (site rating count) |
 | T74 | Fit boundary | With preferences, fit 5 kept, fit 4 removed | SD-08 (below neutral is removed) |
 | T75 | Stored-match boundary | 2 stored full matches is not enough, the web is searched | ADR-02 / Database.md rule of 3 (MIN_FULL_MATCHES) |
+| T76 | No wait with partial matches | Returns within the budget when a stored recipe already uses some of the ingredients | QR-01, SD-09 (regression for D13) |
+| T77 | Refresh threshold | No background search when 10 full matches are stored | SD-09 |
+| T78 | Strict never waits past budget | Returns within the budget | QR-01, SD-09 |
 
 The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written by hand from the definition at the top of that file before the matcher was run against them. They are an oracle from the requirement, not from the code.
 
 ## Results (P3 4.4 and 4.5)
 
-- 75 tests, 75 passing, 0 failing (`npm test`, about 3 s, offline).
+- 78 tests, 78 passing, 0 failing (`npm test`, about 3 s, offline).
 - Coverage (`node --test --experimental-test-coverage "test/**/*.test.js"`, 7 Dec 2026): **90.9% of lines, 90.5% of branches, 88.2% of functions** across backend files. Lowest: `db/recipes.js` 31% and `auth/requireUser.js` 15% (Supabase calls, not configured in tests), and `scraper/extract.js` 60% (the Playwright browser path is not unit tested).
 - Tests with no assertion: 0. Tests that only assert "nothing threw": 0.
 - Reading of the pair: the high coverage and the lack of assertion-free tests mean most matching, parsing and pipeline logic is run and checked against an oracle from P1/P2, but the coverage says nothing about the real network, real websites, Supabase or the real Nemotron model, which are all replaced by fakes (see D8).
@@ -128,6 +131,10 @@ The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written b
 | D10 | Same run | "Salt & pepper" wasn't a staple ("&" was dropped, not read as "and") | "&" becomes "and", test T71 |
 | D11 | Same run | "reserved pasta water" wasn't a staple | "reserved" is a descriptor, pasta water is a staple, test T71 |
 | D12 | Real cold search (beef, potatoes) | A first-ever search returned 0 recipes in 1.4 s, because no page finished before the cut-off | Grace wait for the first full match (SD-09), test T72 |
+
+| D13 | QR-01 run 1 (48% within 3 s) | The grace wait waited for a recipe using every ingredient, which random 4 to 10 ingredient combinations never have, so 50 searches sat at the 7 s limit despite having partial matches | Wait only when nothing usable is found, limit 5 s, test T76 |
+| D14 | QR-01 run 1 (Node warning) | Background scrapes used `setTimeout(Infinity)`, which Node clamps to 1 ms, so "wait for everything" didn't wait | Don't use a timer when the cut-off is infinite |
+| D15 | QR-01 run 2 (88%) | Strict searches with nothing usable waited 4 s for results that almost never came | Strict mode waits only inside the budget, test T78 |
 
 ## What this suite can't catch (P3 4.6, draft)
 

@@ -32,13 +32,13 @@ npm start
 
 Use `npm start`, not `node server.js`, or the keys aren't loaded. On start the server logs whether the AI agent is on and how many recipes are in the catalog.
 
-Optional settings: `NVIDIA_CHAT_MODEL` (default `nvidia/nemotron-3.5-bolt-e4b`), `NVIDIA_EMBED_MODEL` (default `nvidia/nemotron-3.5-embed-1b`), `AI_DISABLED=true` to switch the agent off, `SEARCH_BUDGET_MS` (2800), `SEARCH_HARD_LIMIT_MS` (7000), `CATALOG_DIR` (where the local catalog lives, default `backend/data/`).
+Optional settings: `NVIDIA_CHAT_MODEL` (default `nvidia/nemotron-3.5-bolt-e4b`), `NVIDIA_EMBED_MODEL` (default `nvidia/nemotron-3.5-embed-1b`), `AI_DISABLED=true` to switch the agent off, `SEARCH_BUDGET_MS` (2800), `SEARCH_HARD_LIMIT_MS` (5000), `CATALOG_DIR` (where the local catalog lives, default `backend/data/`).
 
 ### Other commands
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs the 75 unit and pipeline tests, offline with no keys needed |
+| `npm test` | Runs the 78 unit and pipeline tests, offline with no keys needed |
 | `npm run seed` | Scrapes 24 common ingredient combinations into the catalog. `npm run seed -- 5` does only the first 5 |
 | `npm run measure` | QR-01 check: 100 real searches, prints the share within 3 s. `npm run measure -- 20` does 20 |
 | `npm run check-env` | Lists which keys the backend can see |
@@ -161,10 +161,11 @@ If a page has schema.org Recipe JSON-LD, it's used (also inside `@graph`, and wi
 
 ## Current limitations
 
-- **First-time searches can miss 3 s.** Searches the catalog can answer take about 1.2 to 1.5 s. A search nothing in the catalog matches has to scrape live and can take up to 7 s, because it waits for at least one usable recipe. Seeding the catalog makes this rare. See QR-01.md.
+- **Searches meet 3 s, but by returning what's ready.** In the 100-search QR-01 test all 100 finished within 3 s (catalog answers about 1.4 s, live searches about 2.4 s), see QR-01.md. A live search returns the recipes finished in time, and the rest are stored for next time. A flexible search with nothing usable in the catalog waits for its first recipe, up to 5 s. Seeding the catalog makes this rare.
 - **The catalog is local per machine.** `backend/data/` isn't committed (scraped third-party content), so a fresh clone starts empty until `npm run seed` runs or searches fill it. Supabase stores the recipes, but its table has no column for embeddings, rating or time (SD-07).
 - **Many sites block us.** Cloudflare 403s and pages without recipe data are skipped. About 12 to 15 of 20 pages gave a recipe in testing. robots.txt isn't checked yet (R6 mitigation not done).
 - **The AI's judgement isn't verified against labelled data.** Tests check our handling of its replies, not that its opinions are right. It sees at most 10 recipes per search. NVIDIA's free tier has a per-minute request limit, and each search uses up to 7 calls. When limited, searches fall back to non-AI ranking.
 - **Matching lists are hand-written.** Synonyms, compounds ("peanut butter"), part words ("thigh", "clove") and staples are lists in `normalize.js`. Anything not on them can be matched wrongly. "Sugar" matches "brown sugar" on purpose.
+- **Strict mode rarely finds recipes for more than one ingredient.** Real recipes almost always add an aromatic, herb or broth, so "chicken, rice" in strict mode returned nothing even with about 2,500 stored recipes. It works best with single ingredients and short lists. The page suggests switching to Flexible when strict finds nothing.
 - **Units aren't converted.** Measurements are shown in the site's units (FR-04 asks for "any measurement quantities"; P2 Q6 is still open).
 - **matchScore ignores extra ingredients** (P1 Q3), so a recipe that uses all your ingredients scores 100 even if it needs 10 more. `extraIngredients` shows them, and strict mode excludes them.

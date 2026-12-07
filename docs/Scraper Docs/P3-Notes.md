@@ -19,7 +19,7 @@ Material ready to copy into the P3 template, covering the recipe finder only (se
 | FR-02 | Returns multiple recipes made with the user's ingredients | Yes |
 | FR-03 (COULD) | Sort by popular recipes | Partly: sort=popular uses the source site's rating (P2 Q7 assumption). Only recipes whose site publishes a rating are affected |
 | FR-04 | Accurate measurements in any measurement quantities | Partly: quantities and units are extracted and shown as published. No unit conversion (P2 Q6 open) |
-| QR-01 | 3 s for 95% of searches | See QR-01.md for the measured figure. Catalog-answered searches meet it, first-time searches may not |
+| QR-01 | 3 s for 95% of searches | Yes on the 100-search test: 100% within 3 s, median 2.3 s (QR-01.md, run 3). Caveat: first searches on an empty catalog can take up to 5 s |
 | QR-03 | 90% of ingredient matches correct | Yes on our 100-comparison set (T11). Honest caveat in Testing.md |
 | CON-01 | Retrieve, never generate, recipes | Yes: the AI only plans searches and judges retrieved recipes, and code rejects ids it wasn't shown (T53) |
 
@@ -53,9 +53,9 @@ Material ready to copy into the P3 template, covering the recipe finder only (se
 
 ## 4. Testing
 
-See Testing.md for 4.1 (risks), 4.3 (inventory with oracle sources, T1 to T75), 4.4 (defects D1 to D12) and a draft of 4.6. Numbers for 4.4:
+See Testing.md for 4.1 (risks), 4.3 (inventory with oracle sources, T1 to T78), 4.4 (defects D1 to D15) and a draft of 4.6. Numbers for 4.4:
 
-- Tests written / passing / failing: 75 / 75 / 0 (`cd backend && npm test`, about 3 s, no network)
+- Tests written / passing / failing: 78 / 78 / 0 (`cd backend && npm test`, about 3 s, no network)
 - Flaky: T61 and T72 check timing with real timers (budgets of 600 ms and 2000 ms, with 150 to 300 ms of slack). They could fail on a heavily loaded machine.
 
 For 4.5: line coverage 90.9%, branch coverage 90.5% (node's built-in coverage, 7 Dec 2026, see Testing.md for the reading of the pair). Tests with no assertion: 0. Tests that only assert nothing threw: 0 (T10 and T28 also assert the returned values).
@@ -83,7 +83,7 @@ For 4.5: line coverage 90.9%, branch coverage 90.5% (node's built-in coverage, 7
 | FR-02 | Multiple recipes for the ingredients | Recipe Finder, Match Scorer | `search/findRecipes.js`, `scraper/score.js` | T59, T60, T19; QR-01.md run | OK |
 | FR-03 | Sort by popular | Match Scorer | `scraper/score.js` `popularity` | T73 | PARTIAL (only sites that publish ratings) |
 | FR-04 | Measurements | Match Scorer (parser) | `scraper/normalize.js` `parseIngredientLine` | T1 to T6, T36 | PARTIAL (no unit conversion) |
-| QR-01 | 3 s for 95% | Search pipeline, catalog | `search/findRecipes.js` | T61, T72, QR-01.md | See QR-01.md (PARTIAL if under 95%) |
+| QR-01 | 3 s for 95% | Search pipeline, catalog | `search/findRecipes.js` | T61, T72, T76, T78; QR-01.md run 3 (100/100) | OK (measured with a seeded catalog) |
 | QR-03 | 90% matching accuracy | Match Scorer | `scraper/normalize.js` `lineUses` | T11 (100 comparisons) | OK |
 | CON-01 | Never generate recipes | AI agent | `ai/agent.js` `validateJudgements`, `ai/prompts.js` | T53 | OK |
 | ADR-02 | Stored recipe catalog | Catalog | `catalog/catalog.js` | T38, T59 | DRIFTS (in-memory plus mirror, SD-07) |
@@ -95,7 +95,7 @@ For 4.5: line coverage 90.9%, branch coverage 90.5% (node's built-in coverage, 7
 
 | Limitation | Risk it creates | First thing we would do next |
 | --- | --- | --- |
-| First-time searches can take up to 7 s | QR-01 missed for new ingredient combinations | Schedule a nightly seed of popular combinations, and stream results to the page as they arrive |
+| First-time searches with nothing in the catalog can take up to 5 s | QR-01 missed for new ingredient combinations | Schedule a nightly seed of popular combinations, and stream results to the page as they arrive |
 | The AI's judgement isn't checked against labelled data | It could filter out good recipes for a preference, with nobody noticing | Hand-label 50 (recipe, preference) pairs and measure agreement, like the QR-03 set |
 | Matching relies on hand-written lists (synonyms, compounds, staples) | Unlisted compounds are matched wrongly, lowering QR-03 on real data | Build a QR-03 set from real scraped lines, and let the AI propose list additions for review |
 | Catalog lives in each server's memory and a local file | Catalog size grows memory, and servers don't share embeddings | Add a pgvector column in Supabase and query it there |
@@ -107,13 +107,13 @@ For 4.5: line coverage 90.9%, branch coverage 90.5% (node's built-in coverage, 7
 - **Scenario 1, catalog answer and AI filtering:** search "chicken, rice", flavor "spicy", food type "soup". It comes back in about 1.5 s. Show the "Preference fit" badges and "Why" reasons, and open "filtered out" to show fried rice removed for not being a soup.
 - **Scenario 2, strict mode and measurements:** "pasta, tomatoes, garlic" in Strict mode. Open "Recipe details" to show the extracted measurements next to the raw lines, and point out salt, olive oil and pasta water allowed as staples.
 - **Scenario 3, live search:** an unusual combination (for example "quinoa, kale, feta"). The server console shows the AI's search queries, skipped pages with reasons, and the timing. Point out it's slower the first time, and fast when repeated (QR-01 story).
-- **Fallback if the live run fails:** if NVIDIA or Tavily is down, the app still answers from the catalog without AI ranking (show `AI_DISABLED=true`). If the network is down, show `npm test` (75 passing) and a recording of scenario 1.
+- **Fallback if the live run fails:** if NVIDIA or Tavily is down, the app still answers from the catalog without AI ranking (show `AI_DISABLED=true`). If the network is down, show `npm test` (78 passing) and a recording of scenario 1.
 - **Questions to be ready for:** why matchScore and not the AI decides the order (QR-03 needs a deterministic, testable match), how the AI is stopped from inventing recipes (T53), and why a pipeline instead of an autonomous agent (SD-10).
 
 ## 9. AI-use log entry (for the member who submitted this work to fill in and sign)
 
 | Member | Tool and version | What it was used for | How the output was verified |
 | --- | --- | --- | --- |
-| (scraper owner) | Claude Code (Claude Opus 5.5), Dec 2026 | Drafted the ingredient parser, scraper hardening, catalog, Nemotron agent, tests and these docs | Reviewed each commit, ran `npm test` (75 passing) and real searches. The QR-03 labels and all oracle sources were checked by hand against P1/P2. **Fill in what you personally reviewed or changed.** |
+| (scraper owner) | Claude Code (Claude Opus 5.5), Dec 2026 | Drafted the ingredient parser, scraper hardening, catalog, Nemotron agent, tests and these docs | Reviewed each commit, ran `npm test` (78 passing) and real searches. The QR-03 labels and all oracle sources were checked by hand against P1/P2. **Fill in what you personally reviewed or changed.** |
 
 NVIDIA Nemotron is part of the product, not a tool used to write it. It belongs in the design sections (SD-08), not this log.
