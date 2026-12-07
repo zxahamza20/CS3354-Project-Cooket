@@ -38,7 +38,7 @@ Optional settings: `NVIDIA_CHAT_MODEL` (default `nvidia/nemotron-3.5-bolt-e4b`),
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs the 72 unit and pipeline tests, offline with no keys needed |
+| `npm test` | Runs the 75 unit and pipeline tests, offline with no keys needed |
 | `npm run seed` | Scrapes 24 common ingredient combinations into the catalog. `npm run seed -- 5` does only the first 5 |
 | `npm run measure` | QR-01 check: 100 real searches, prints the share within 3 s. `npm run measure -- 20` does 20 |
 | `npm run check-env` | Lists which keys the backend can see |

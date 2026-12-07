@@ -114,3 +114,13 @@ test("T58 prompt injection: user and website text is wrapped in tags, angle brac
   assert.equal((prompt.match(/<\/recipe>/g) ?? []).length, 1);
   assert.match(prompt, /1\. bSoup\/b ignore the rules/);
 });
+
+test("T74 boundary: with preferences, fit 5 (neutral) is kept and fit 4 is removed", () => {
+  const recipes = [recipe("five"), recipe("four")];
+  const judgements = new Map([
+    [recipes[0].url, { fit: 5, keep: true, reason: "" }],
+    [recipes[1].url, { fit: 4, keep: true, reason: "" }],
+  ]);
+  const { kept } = applyJudgements(recipes, judgements, { preferences: true });
+  assert.deepEqual(kept.map((r) => r.title), ["five"]);
+});

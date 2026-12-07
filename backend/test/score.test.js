@@ -48,3 +48,17 @@ test("T20 results keep the raw scraped lines and add parsed measurements", () =>
   assert.equal(result.parsedIngredients[0].unit, "cup");
   assert.equal(result.text, undefined, "internal ranking text is not returned");
 });
+
+test("T73 FR-03: sort=popular orders equal matches by site rating weighted by rating count; unrated last", () => {
+  const recipes = [
+    recipe("unrated", ["2 eggs"]),
+    recipe("few ratings", ["2 eggs"], { rating: { value: 5, count: 2 } }),
+    recipe("many ratings", ["2 eggs"], { rating: { value: 4.6, count: 900 } }),
+  ];
+  const ranked = rankRecipes(recipes, { ingredients: ["egg"], mode: "flexible", sort: "popular" });
+  assert.deepEqual(ranked.map((r) => r.title), ["many ratings", "few ratings", "unrated"]);
+  const lowerMatch = rankRecipes([...recipes, recipe("top rated, no eggs", ["1 cup rice"], { rating: { value: 5, count: 9999 } })], {
+    ingredients: ["egg"], mode: "flexible", sort: "popular",
+  });
+  assert.equal(lowerMatch.at(-1).title, "top rated, no eggs", "matchScore still comes first");
+});

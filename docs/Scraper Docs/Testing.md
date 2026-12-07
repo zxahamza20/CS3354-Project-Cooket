@@ -97,8 +97,18 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | T70 | Fractional timeout | Accepted | Regression for D8 |
 | T71 | Kinds of ingredients, "&", pasta water | spaghetti covered by pasta, salt & pepper and pasta water are staples | P1 1.3, regression for D9 to D11 |
 | T72 | Grace wait | Waits for the first full match (about 0.9 s), never past the hard limit | SD-09 |
+| T73 | sort=popular | Equal matches ordered by rating times log(count), unrated last, matchScore still first | FR-03, P2 Q7 assumption (site rating count) |
+| T74 | Fit boundary | With preferences, fit 5 kept, fit 4 removed | SD-08 (below neutral is removed) |
+| T75 | Stored-match boundary | 2 stored full matches is not enough, the web is searched | ADR-02 / Database.md rule of 3 (MIN_FULL_MATCHES) |
 
 The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written by hand from the definition at the top of that file before the matcher was run against them. They are an oracle from the requirement, not from the code.
+
+## Results (P3 4.4 and 4.5)
+
+- 75 tests, 75 passing, 0 failing (`npm test`, about 3 s, offline).
+- Coverage (`node --test --experimental-test-coverage "test/**/*.test.js"`, 7 Dec 2026): **90.9% of lines, 90.5% of branches, 88.2% of functions** across backend files. Lowest: `db/recipes.js` 31% and `auth/requireUser.js` 15% (Supabase calls, not configured in tests), and `scraper/extract.js` 60% (the Playwright browser path is not unit tested).
+- Tests with no assertion: 0. Tests that only assert "nothing threw": 0.
+- Reading of the pair: the high coverage and the lack of assertion-free tests mean most matching, parsing and pipeline logic is run and checked against an oracle from P1/P2, but the coverage says nothing about the real network, real websites, Supabase or the real Nemotron model, which are all replaced by fakes (see D8).
 
 ## Defects the tests found (P3 4.4)
 

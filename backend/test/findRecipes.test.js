@@ -187,3 +187,12 @@ test("T72 SD-09: with nothing usable stored, a live search waits past the budget
   await capped.finder(eggParams);
   assert.ok(performance.now() - t < 1300, "never waits past the hard limit");
 });
+
+test("T75 boundary: 2 stored full matches is not enough, the web is searched live", async () => {
+  const stored = [recipe("Omelette", ["3 eggs"]), recipe("Fried egg", ["1 egg"])];
+  const { finder, calls } = setup({ stored, web: { "egg recipe": [recipe("Egg salad", ["4 eggs"])] } });
+  const { recipes, meta } = await finder(eggParams);
+  assert.equal(meta.source, "catalog+live");
+  assert.equal(recipes.length, 3);
+  assert.deepEqual(calls.search, ["egg recipe"]);
+});
