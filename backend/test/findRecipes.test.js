@@ -172,7 +172,7 @@ test("T69 request parsing: brackets, duplicates and blank preferences", () => {
   assert.equal(params.texture, "crispy");
 });
 
-test("T72 SD-09: with nothing usable stored, a live search waits past the budget for its first full match, up to the hard limit", async () => {
+test("T72 SD-09: with nothing usable stored, a live search waits past the budget for its first usable recipe, up to the hard limit", async () => {
   const slowFull = recipe("Slow omelette", ["3 eggs"]);
   const { finder } = setup({ web: { "egg recipe": [slowFull] }, delays: { [slowFull.url]: 900 }, settings: { hardLimitMs: 2000 } });
   const started = performance.now();
@@ -195,4 +195,30 @@ test("T75 boundary: 2 stored full matches is not enough, the web is searched liv
   assert.equal(meta.source, "catalog+live");
   assert.equal(recipes.length, 3);
   assert.deepEqual(calls.search, ["egg recipe"]);
+});
+
+test("T76 D13: with a usable partial match stored, a live search does not wait past the budget", async () => {
+  const stored = [recipe("Egg fried rice", ["2 eggs", "1 cup rice"])];
+  const slow = recipe("Slow egg bacon", ["2 eggs", "4 slices bacon"]);
+  const { finder } = setup({ stored, web: { "egg bacon recipe": [slow] }, delays: { [slow.url]: 1500 }, settings: { hardLimitMs: 3000 } });
+  const started = performance.now();
+  const { recipes } = await finder({ ingredients: ["egg", "bacon"], mode: "flexible" });
+  assert.ok(performance.now() - started < 600 + 150, "returned within the budget");
+  assert.deepEqual(recipes.map((r) => r.title), ["Egg fried rice"]);
+});
+
+test("T77 background refresh skips when the catalog already has plenty of full matches", async () => {
+  const stored = Array.from({ length: 10 }, (_, i) => recipe(`Eggs ${i}`, ["2 eggs"]));
+  const { finder, calls } = setup({ stored });
+  await finder(eggParams);
+  await finder.idle();
+  assert.equal(calls.search.length, 0);
+});
+
+test("T78 SD-09: strict mode never waits past the budget, even with nothing to show", async () => {
+  const slow = recipe("Slow fried egg", ["2 eggs", "1 tbsp olive oil"]);
+  const { finder } = setup({ web: { "egg recipe": [slow] }, delays: { [slow.url]: 1500 }, settings: { hardLimitMs: 3000 } });
+  const started = performance.now();
+  await finder({ ingredients: ["egg"], mode: "strict" });
+  assert.ok(performance.now() - started < 600 + 150);
 });

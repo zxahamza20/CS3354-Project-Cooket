@@ -18,9 +18,10 @@ const numberSetting = (name, fallback) => Number(process.env[name]) || fallback;
 export const SETTINGS = {
   // Total time for a search. QR-01 asks for 3 s; this leaves room for the network to the browser.
   budgetMs: numberSetting("SEARCH_BUDGET_MS", 2800),
-  // When the catalog has no recipe using every ingredient, a live search may wait past the budget, up to this,
-  // for its first one. Returning nothing fast is worse than something a little late (QR-01 trade-off, SD-09).
-  hardLimitMs: numberSetting("SEARCH_HARD_LIMIT_MS", 7000),
+  // When there is nothing usable to show (no stored recipe uses any of the ingredients), a live search may wait
+  // past the budget, up to this, for its first usable recipe. Nothing fast is worse than something a little late
+  // (QR-01 trade-off, SD-09).
+  hardLimitMs: numberSetting("SEARCH_HARD_LIMIT_MS", 5000),
   // Time kept free for the AI judge at the end of a live search.
   judgeReserveMs: numberSetting("JUDGE_RESERVE_MS", 1400),
   // The shortest judge call worth making; with less time left the AI judge is skipped.
@@ -31,6 +32,8 @@ export const SETTINGS = {
   resultLimit: 20,
   // How often the same search may trigger a background scrape to grow the catalog.
   refreshCooldownMs: 6 * 60 * 60 * 1000,
+  // Only grow the catalog in the background when it has fewer full matches than this, to save search credits.
+  refreshBelow: 10,
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
@@ -69,7 +72,7 @@ export function createRecipeFinder(deps, settings = SETTINGS) {
    * Searches the web and scrapes the results. Returns the recipes finished by cutoffAt; the rest keep going and
    * are added to the catalog when done. waves is a list of promises of query lists, started as each arrives.
    */
-  async function liveSearch(waves, cutoffAt, { waitForFull = null, hardLimitAt = cutoffAt } = {}) {
+  async function liveSearch(waves, cutoffAt, { waitForUsable = null, hardLimitAt = cutoffAt } = {}) {
     const seen = new Set();
     const done = [];
     const scrapes = [];
@@ -87,7 +90,7 @@ export function createRecipeFinder(deps, settings = SETTINGS) {
           deps.scrapeRecipe(url).then(({ recipe, skipped }) => {
             if (recipe) {
               done.push(recipe);
-              if (waitForFull && waitForFull(recipe)) foundFull();
+              if (waitForUsable && waitForUsable(recipe)) foundFull();
             } else console.log(`Skipped, ${skipped}: ${url}`);
           }),
         );
@@ -96,8 +99,9 @@ export function createRecipeFinder(deps, settings = SETTINGS) {
 
     const started = waves.map((wave) => startWave(wave).catch((error) => console.log(`Web search failed: ${error.message}`)));
     const everything = Promise.allSettled(started).then(() => Promise.allSettled(scrapes));
-    await Promise.race([everything, sleep(cutoffAt - now())]);
-    if (waitForFull && !done.some(waitForFull)) {
+    // An infinite cut-off (background scrapes) waits for everything; setTimeout can't take Infinity (defect D14).
+    await (Number.isFinite(cutoffAt) ? Promise.race([everything, sleep(cutoffAt - now())]) : everything);
+    if (waitForUsable && !done.some(waitForUsable)) {
       await Promise.race([everything, firstFull, sleep(hardLimitAt - now())]);
     }
 
@@ -155,16 +159,23 @@ export function createRecipeFinder(deps, settings = SETTINGS) {
       source = retrieved.length ? "catalog+live" : "live";
       const cutoffAt = aiOn ? deadline - settings.judgeReserveMs : deadline - 100;
       const aiQueries = planPromise.then((plan) => plan.queries.filter((query) => query !== fallbackQuery));
-      const usesAll = (recipe) =>
-        scoreRecipe(recipe, params.ingredients).matchScore === 100 &&
+      const usable = (recipe) =>
+        scoreRecipe(recipe, params.ingredients).matchScore > 0 &&
         (params.mode !== "strict" || isStrictMatch(recipe, params.ingredients));
+      const storedUsable = retrieved.some((item) => usable(item.recipe));
       live = await liveSearch([Promise.resolve([fallbackQuery]), aiQueries], cutoffAt, {
-        waitForFull: goodStored === 0 ? usesAll : null,
-        hardLimitAt: startedAt + settings.hardLimitMs - (aiOn ? settings.minJudgeMs * 2 : 0),
+        // With nothing usable stored, wait for the first usable live recipe: in flexible mode past the budget up to
+        // the hard limit, in strict mode only until the budget runs out. Measured over 200 searches, waiting past the
+        // budget gave a strict search a late result 4 times and waited the full limit for nothing 12 times (SD-09).
+        waitForUsable: storedUsable ? null : usable,
+        hardLimitAt:
+          params.mode === "strict"
+            ? deadline - (aiOn ? settings.minJudgeMs : 100)
+            : startedAt + settings.hardLimitMs - (aiOn ? settings.minJudgeMs * 2 : 0),
       });
       lastLiveScrape.set(searchKey(params), now());
       mark("scraped");
-    } else {
+    } else if (goodStored < settings.refreshBelow) {
       refreshInBackground(params, planPromise);
     }
 
