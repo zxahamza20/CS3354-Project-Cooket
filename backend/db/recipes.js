@@ -45,6 +45,27 @@ export async function saveRecipes(recipes) {
   }
 }
 
+const PAGE_SIZE = 1000;
+const MAX_LOADED = 20000;
+
+// Loads every stored recipe, a page at a time, for the in-memory catalog (backend/catalog).
+// Throws when Supabase can't be reached so the catalog can fall back to its local file.
+export async function loadAllRecipes() {
+  if (!supabase) return [];
+  const recipes = [];
+  for (let from = 0; from < MAX_LOADED; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("url, title, ingredients, steps, text")
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(`Loading stored recipes failed: ${error.message}`);
+    recipes.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  return recipes;
+}
+
 // Returns stored recipes containing at least one ingredient, shaped like extractRecipe() output.
 // Returns null when there are too few good matches or the database isn't configured or
 // can't be reached, so the caller falls back to scraping.

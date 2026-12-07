@@ -10,6 +10,7 @@ Each entry says what P1/P2 planned, what the code does now, and why. Use these f
 | SD-04 | Plain HTTP fetch first, headless browser only as a fallback, one shared browser | Yes, P2 6.4 deployment |
 | SD-05 | Skip video and social sites, run several queries per search | Refines P2 R6 |
 | SD-06 | Failed pages and missing fields never fail a search | Implements P2 Q2 answer |
+| SD-07 | In-memory recipe catalog with embeddings, Supabase plus a local file mirror | Yes, P2 ADR-02 / database design |
 
 ---
 
@@ -55,3 +56,15 @@ Each entry says what P1/P2 planned, what the code does now, and why. Use these f
 - **Code does:** Every page returns either `{ recipe }` or `{ skipped: reason }` (for example "status 403", "timeout", "no recipe data", "not an html page"), and the reason is logged in the server console. The only required field is the ingredient list, since a recipe can't be matched without one. A missing title falls back to the page's `og:title` or `<title>`, then to "Recipe from site.com". Missing steps become `[]`, and the frontend says "See original recipe". Missing time, servings and rating are `null`. Each recipe lists what was missing in `missingFields`, so the client and P3 testers can see it.
 - **Why:** This is the requirement "handle failed requests and missing recipe fields". Rejecting a recipe for having no steps would throw away usable results, because the link to the original still works.
 - **Evidence:** Tests T25 to T30.
+
+## SD-07: In-memory recipe catalog with embeddings, Supabase plus a local file mirror
+
+- **P2 said:** ADR-02 is a stored recipe catalog searched instead of scraping. The database code (`db/recipes.js`) answered a search from Supabase with an `ilike` query, and only if 3 stored recipes used every ingredient.
+- **Code does:** `backend/catalog/` loads every stored recipe into memory when the server starts. Searches run against that copy: an exact keyword pass (the same matcher as the scoring, SD-02) plus a vector pass over NVIDIA Nemotron embeddings (`nvidia/nemotron-3.5-embed-1b`, 2048 dimensions) of each recipe's title, description and ingredient names. That is the retrieval half of the RAG pipeline (SD-08). Recipes are saved to Supabase when it's configured and always mirrored to `backend/data/recipes.json`. If Supabase can't be reached at startup, the mirror is loaded instead. Embeddings are cached in `backend/data/embeddings.json`, keyed by model, so a restart doesn't re-embed everything.
+- **Why:**
+  - QR-01: a lookup in memory takes milliseconds. Embedding the user's query took 0.1 to 0.2 s when measured.
+  - R1 (Supabase outage): with the local mirror, an outage no longer means every search scrapes live.
+  - The keyword `ilike` search couldn't find recipes by meaning ("spicy", "soup"), which the preference filtering needs.
+  - The Supabase table has no vector column (pgvector), and changing the shared schema needs the database owner. Keeping vectors in a local cache avoids a schema migration this close to the deadline.
+- **Cost:** Memory grows with the catalog, about 10 KB per recipe for the vector. That's fine for thousands of recipes, not millions. Every server instance keeps its own copy. The `backend/data/` folder holds scraped third-party content, so it is git-ignored (P3 checklist: no unapproved third-party content in the repository). That means a fresh clone starts with an empty catalog until `npm run seed` is run (see Scraper.md). The Supabase table only stores the columns it already had, so rating, time and servings survive only in the local mirror.
+- **Kept for the spike:** `findStoredRecipes()` in `db/recipes.js` is unchanged, so `spikes/S-01/measure.js` still runs.

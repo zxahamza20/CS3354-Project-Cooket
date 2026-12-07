@@ -60,6 +60,18 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | T35 | Fallback query | "spicy chicken rice soup recipe" | P1 1.1 (search by ingredients plus flavor and food type) |
 | T36 | Nested brackets, "tube" unit | Clean note "8 ounces", unit tube | FR-04 (regression for D5, D6) |
 | T37 | "such as" / "like" | "cheese like colby" uses cheese | QR-03 (regression for D7) |
+| T38 | Keyword retrieval | Chicken rice (2 matched) before fried rice (1), cake not returned | ADR-02, FR-02 |
+| T39 | Vector retrieval | "spicy soup" finds the lentil soup with 0 ingredient matches | SD-07 (RAG retrieval design) |
+| T40 | Embedding cache | Reused on restart, ignored for another model | SD-07 |
+| T41 | Embedder down | Catalog still answers by keyword | R1-style degradation, SD-07 |
+| T42 | add() | Same URL replaced, missing steps become [] and listed | SD-06 |
+| T43 | File store | Recipes survive a restart | R1 mitigation |
+| T44 | Supabase down at startup | Local mirror loaded | R1 mitigation ("app still works if the database fails") |
+| T45 | Mirror merge | Mirror-only recipes kept, the mirror's rating preferred | SD-07 |
+| T46 | Vector packing | Round trip exact, cosine(v, v) = 1 | Definition of cosine similarity |
+| T47 | Model reply parsing | JSON inside code fences or prose parsed, no JSON throws | SD-08 (the agent must survive bad replies) |
+| T48 | NVIDIA request format | temperature 0, system then user message, embeddings ordered by index | NVIDIA API (OpenAI-compatible) reference |
+| T49 | NVIDIA error | Status 410 is thrown so the caller can fall back | SD-08 |
 
 The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written by hand from the definition at the top of that file before the matcher was run against them. They are an oracle from the requirement, not from the code.
 
