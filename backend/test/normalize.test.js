@@ -109,3 +109,19 @@ test("T15 strict: optional lines and headings never block a recipe", () => {
   assert.equal(lineCovered(parseIngredientLine("Fresh parsley, for garnish"), ["egg"]), true);
   assert.equal(lineCovered(parseIngredientLine("For the topping:"), ["egg"]), true);
 });
+
+test("T36 D5: nested brackets become one clean note", () => {
+  const line = parseIngredientLine("6 large eggs ((keep one aside for brushing))");
+  assert.equal(line.name, "egg");
+  assert.equal(line.note, "keep one aside for brushing");
+  const size = parseIngredientLine("1 tube crescent rolls ((8 ounces))");
+  assert.equal(size.unit, "tube");
+  assert.equal(size.name, "crescent roll");
+  assert.equal(size.note, "8 ounces");
+});
+
+test("T37 D7: 'such as' and 'like' examples don't hide the ingredient", () => {
+  assert.equal(lineUses(parseIngredientLine("1 cup cheese like colby or sharp cheddar"), "cheese"), true);
+  assert.equal(parseIngredientLine("2 cups greens, such as kale").name, "green");
+  assert.equal(parseIngredientLine("1 cup hard cheese such as parmesan").name, "hard cheese");
+});

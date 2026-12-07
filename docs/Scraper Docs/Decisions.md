@@ -7,6 +7,9 @@ Each entry says what P1/P2 planned, what the code does now, and why. Use these f
 | SD-01 | Ingredient normalization on read, raw data kept | Yes, P2 Q1 / R2 |
 | SD-02 | Head-noun matching rule for QR-03 | Refines P1 Q3 |
 | SD-03 | Strict mode staples are a fixed list of whole names | Refines P1 1.3 |
+| SD-04 | Plain HTTP fetch first, headless browser only as a fallback, one shared browser | Yes, P2 6.4 deployment |
+| SD-05 | Skip video and social sites, run several queries per search | Refines P2 R6 |
+| SD-06 | Failed pages and missing fields never fail a search | Implements P2 Q2 answer |
 
 ---
 
@@ -31,3 +34,24 @@ Each entry says what P1/P2 planned, what the code does now, and why. Use these f
 - **Code does:** A recipe line counts as a staple only if its whole cleaned name is on the staples list (water, salt, kosher salt, black pepper, olive oil, vegetable oil, cooking spray and so on). Lines marked optional, "for garnish" or "to taste", and section headings like "For the sauce:", never block a recipe.
 - **Why:** The old rule found staple words anywhere, so "unsalted butter" passed because it contains "salt", "foil" because of "oil", and "red bell pepper" because of "pepper". Tests T12 to T15 cover this.
 - **Cost:** A staple spelled in a way the list doesn't have ("Maldon salt") makes a strict-mode recipe drop out. That is the safe side to fail on, because strict mode promises the user has everything.
+
+## SD-04: Plain HTTP fetch first, headless browser only as a fallback
+
+- **P2 said:** 6.4 deploys headless Chromium (Playwright) for the scraper, and the old code opened every result page in a newly launched browser.
+- **Code does:** `scrapeRecipe()` in `backend/scraper/extract.js` first requests the page with a plain HTTP `fetch` and reads its schema.org JSON-LD (`backend/scraper/jsonld.js`). Only if that fails (blocked, no JSON-LD, network error) does it open the page in Playwright, which also does the DOM fallback. The browser is launched once and shared by every search (`getBrowser()`), instead of once per search.
+- **Why:** QR-01 (3 s). Measured on 7 Dec 2026 with three searches (chicken rice garlic, flour egg milk, pasta tomatoes garlic): the fetch path read 12 of 21 pages in 1.3 to 4 s, and the browser recovered 3 more but took 3 to 9 s. Launching Chromium per search added about a second.
+- **Cost:** Two code paths to maintain, and sites that only render recipes with JavaScript always take the slow path. Playwright is still a dependency.
+
+## SD-05: Skip video and social sites, and run several queries per search
+
+- **P2 said:** R6 mitigation: "keep at least three target sites so losing one doesn't stop database population". There was one Tavily query per search.
+- **Code does:** `searchMany()` in `backend/scraper/search.js` runs several queries at once (the AI agent writes them, see SD-08), merges the results taking one from each query in turn, and removes duplicates. URLs from YouTube, Facebook, Instagram, TikTok, Pinterest, Reddit, X and Amazon are dropped before scraping, because they never have readable recipe data. One failed query only logs a message; the search fails only if every query fails.
+- **Why:** The S-01 spike kept only 1 to 3 of 10 pages, partly because video and social links used up results. Several queries reach more sites, which is the R6 mitigation.
+- **Open question for P3 (Q5):** We don't check robots.txt or site terms yet. R6's "respect each site's robots.txt" mitigation is not done, see the limitations in Scraper.md.
+
+## SD-06: Failed pages and missing fields never fail a search
+
+- **P2 said:** Q2 answer: "parse schema.org recipe data, and reject records missing required fields".
+- **Code does:** Every page returns either `{ recipe }` or `{ skipped: reason }` (for example "status 403", "timeout", "no recipe data", "not an html page"), and the reason is logged in the server console. The only required field is the ingredient list, since a recipe can't be matched without one. A missing title falls back to the page's `og:title` or `<title>`, then to "Recipe from site.com". Missing steps become `[]`, and the frontend says "See original recipe". Missing time, servings and rating are `null`. Each recipe lists what was missing in `missingFields`, so the client and P3 testers can see it.
+- **Why:** This is the requirement "handle failed requests and missing recipe fields". Rejecting a recipe for having no steps would throw away usable results, because the link to the original still works.
+- **Evidence:** Tests T25 to T30.

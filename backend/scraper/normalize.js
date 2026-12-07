@@ -39,6 +39,8 @@ const UNITS = {
   stalk: ["stalk", "stalks"],
   handful: ["handful", "handfuls"],
   bag: ["bag", "bags"],
+  tube: ["tube", "tubes"],
+  box: ["box", "boxes"],
   bottle: ["bottle", "bottles"],
   container: ["container", "containers"],
   sheet: ["sheet", "sheets"],
@@ -245,7 +247,7 @@ export function parseIngredientLine(raw) {
   }
 
   // A size in brackets right after the number, "1 (14 ounce) can tomatoes".
-  rest = rest.replace(/^\(([^)]*)\)\s*/, (_, size) => {
+  rest = rest.replace(/^\(+([^()]*)\)+\s*/, (_, size) => {
     notes.push(size.trim());
     return "";
   });
@@ -259,9 +261,20 @@ export function parseIngredientLine(raw) {
   }
 
   // Everything in brackets and after the first comma is a note, not part of the name.
-  rest = rest.replace(/\(([^)]*)\)/g, (_, inner) => {
-    notes.push(inner.trim());
-    return " ";
+  // Innermost brackets first, so "((8 ounces))" is handled; any unmatched bracket is dropped.
+  let previous;
+  do {
+    previous = rest;
+    rest = rest.replace(/\(([^()]*)\)/g, (_, inner) => {
+      if (inner.trim()) notes.push(inner.trim());
+      return " ";
+    });
+  } while (rest !== previous);
+  rest = rest.replace(/[()]/g, " ");
+  // "cheese such as colby" or "cheese like cheddar": the examples are a note.
+  rest = rest.replace(/\s(such as|like|e\.g\.|i\.e\.)\s.*$/i, (match) => {
+    notes.push(match.trim());
+    return "";
   });
   const commaIndex = rest.indexOf(",");
   if (commaIndex !== -1) {

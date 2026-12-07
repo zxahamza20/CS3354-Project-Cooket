@@ -16,7 +16,8 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | --- | --- | --- |
 | Typed ingredients don't match the recipe's wording (plurals, synonyms, "egg" vs "eggplant", "butter" vs "peanut butter") | High. Wrong match scores and wrong strict-mode results break QR-03 and FR-02 | 100-comparison QR-03 test set (T11), plus parser tests T1 to T10 |
 | Strict mode lets through recipes needing things the user doesn't have | High. Breaks the strict-mode promise in P1 1.3 | T12 to T15, T18 |
-| Measurements parsed wrongly | Medium. Wrong quantities shown (FR-04) | T1 to T6 |
+| Measurements parsed wrongly | Medium. Wrong quantities shown (FR-04) | T1 to T6, T36 |
+| A blocked page, timeout or recipe with missing fields crashes or fails the search | High. The user gets an error instead of the recipes that did work | T25 to T30, T34 |
 
 ## Test inventory and oracle sources (P3 4.3)
 
@@ -42,6 +43,23 @@ Uses Node's built-in test runner (`node --test`), so there are no extra test dep
 | T18 | Strict vs flexible | Omelette with butter dropped in strict, kept in flexible | P1 1.3 definitions |
 | T19 | Ranking order | matchScore first, then preference fit | P1 1.1 (rank by match, then flavor, texture and type), FR-02 |
 | T20 | Raw and parsed output | Raw lines unchanged, parsed quantity 1.5 cup, internal `text` hidden | FR-04, raw data requirement |
+| T21 | JSON-LD fields | name, ingredients, steps, PT1H5M = 65 min, first yield, rating rounded to 4.8 | schema.org/Recipe property definitions, FR-04 |
+| T22 | `@graph` and HowToSection | Recipe found inside @graph, steps from both sections in order | schema.org/Recipe (recipeInstructions accepts HowToSection) |
+| T23 | HTML inside JSON-LD | Tags removed, `&frac12;` becomes ½, `&amp;` becomes & | HTML entity definitions, raw data requirement (words unchanged) |
+| T24 | Invalid JSON-LD | Skipped, next valid block used | Requirement: handle missing or bad fields |
+| T25 | Missing name and steps | Page title used, steps [], missingFields lists both | Requirement: handle missing fields, SD-06 |
+| T26 | Missing name and page title | "Recipe from example.com" | SD-06 |
+| T27 | No ingredients | Not a recipe (null) | P2 Q2 answer (reject records missing required fields) |
+| T28 | 403, 404, network error, timeout | `{ skipped: reason }`, never throws | Requirement: handle failed requests, P2 R6 |
+| T29 | PDF and non-recipe page | Skipped with a reason | Requirement: handle failed requests |
+| T30 | Good page | Recipe with its URL and no missing fields | FR-02 |
+| T31 | ISO 8601 durations | PT30M = 30, PT2H = 120, P1DT2H = 1560, empty is null | ISO 8601 duration format (schema.org totalTime) |
+| T32 | Skipped hosts | YouTube and Facebook skipped, recipe sites kept, bad URL skipped | P2 R6, SD-05 |
+| T33 | Query merging | Results taken in turn, duplicates and YouTube removed | SD-05 |
+| T34 | Partial search failure | One bad query ignored, all bad rejects | Requirement: handle failed requests |
+| T35 | Fallback query | "spicy chicken rice soup recipe" | P1 1.1 (search by ingredients plus flavor and food type) |
+| T36 | Nested brackets, "tube" unit | Clean note "8 ounces", unit tube | FR-04 (regression for D5, D6) |
+| T37 | "such as" / "like" | "cheese like colby" uses cheese | QR-03 (regression for D7) |
 
 The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written by hand from the definition at the top of that file before the matcher was run against them. They are an oracle from the requirement, not from the code.
 
@@ -53,6 +71,10 @@ The QR-03 labels in `backend/test/fixtures/qr03-comparisons.json` were written b
 | D2 | T11 | Synonyms "confectioners' sugar" and "bicarbonate of soda" never fired, because the synonym keys weren't cleaned the same way as the text (plurals, "of" dropped) | Clean synonym keys with the same function as the text |
 | D3 | T4, after the D2 fix | Cleaning the key "minced beef" gave "beef", so every "beef" turned into "ground beef" ("ground ground beef") | Drop that synonym and skip any key that is part of its own target |
 | D4 | T11, after the D1 fix | Making the compound check stricter made "egg yolk" and "egg white" stop matching "egg" | Removed them from the compound list, they are parts of an egg |
+
+| D5 | Manual end-to-end run (egg, spinach, cheese) | "((8 ounces))" left "(8 ounces" in the note | Remove innermost brackets repeatedly, test T36 |
+| D6 | Same run | "1 tube crescent rolls" didn't read "tube" as a unit | Added tube and box units, test T36 |
+| D7 | Same run | "cheese like colby or sharp cheddar" didn't count as using cheese | "such as" and "like" start a note, test T37 |
 
 ## What this suite can't catch (P3 4.6, draft)
 

@@ -1,7 +1,6 @@
 import { Router } from "express";
-import { chromium } from "playwright";
-import { buildQuery, searchRecipes } from "../scraper/search.js";
-import { extractRecipe } from "../scraper/extract.js";
+import { buildQuery, searchMany } from "../scraper/search.js";
+import { scrapeRecipe } from "../scraper/extract.js";
 import { rankRecipes } from "../scraper/score.js";
 import { findStoredRecipes, saveRecipes } from "../db/recipes.js";
 import { requireUser } from "../auth/requireUser.js";
@@ -15,20 +14,13 @@ export async function scrapeRecipes(params) {
   const stored = await findStoredRecipes(params.ingredients);
   if (stored) return rankRecipes(stored, params);
 
-  const urls = await searchRecipes(buildQuery(params.ingredients));
-
-  const browser = await chromium.launch();
-  try {
-    const pages = await Promise.all(
-      urls.map((url) => extractRecipe(browser, url)),
-    );
-    const recipes = pages.filter(Boolean);
-    // Saved before ranking b/c rankRecipes() strips the text field used for breaking ties
-    await saveRecipes(recipes);
-    return rankRecipes(recipes, params);
-  } finally {
-    await browser.close();
-  }
+  const urls = await searchMany([buildQuery(params.ingredients, params)]);
+  const pages = await Promise.all(urls.map((url) => scrapeRecipe(url)));
+  pages.forEach(({ skipped }, i) => skipped && console.log(`Skipped, ${skipped}: ${urls[i]}`));
+  const recipes = pages.map(({ recipe }) => recipe).filter(Boolean);
+  // Saved before ranking b/c rankRecipes() strips the text field used for breaking ties
+  await saveRecipes(recipes);
+  return rankRecipes(recipes, params);
 }
 
 router.get("/", requireUser, async (req, res) => {
