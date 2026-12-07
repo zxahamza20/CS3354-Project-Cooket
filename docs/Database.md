@@ -38,6 +38,8 @@ Row Level Security is on with no policies, and the backend's `service_role` only
 
 ## How a search uses it
 
+> **Update (Dec 2026):** Searches no longer call `findStoredRecipes()` directly. At startup the server loads every stored recipe with `loadAllRecipes()` into an in-memory catalog (`backend/catalog/`), searches that copy with exact matching plus Nemotron embeddings, and saves new recipes through `saveRecipes()` and a local file mirror. The 3-full-matches rule below still decides whether to scrape live. See [Decisions SD-07](Scraper%20Docs/Decisions.md#sd-07-in-memory-recipe-catalog-with-embeddings-supabase-plus-a-local-file-mirror). The description below is the original design, and `findStoredRecipes()` is kept for `spikes/S-01`.
+
 Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape.js.
 
 - client.js: creates the Supabase client, or null if the keys aren't set
