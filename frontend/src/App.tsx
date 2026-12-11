@@ -174,7 +174,7 @@ export default function App() {
     <>
       <header className="flex w-full items-center justify-between px-5 py-6 sm:px-8">
         <a className="brand inline-flex items-center gap-1" href="/">
-          <img src="/cooket-favicon.png" alt="" width={48} height={48} className="size-12 shrink-0" />
+          <img src="/cooket-favicon.png" alt="" width={60} height={60} className="size-15 shrink-0" />
 
           <span>cooket</span>
         </a>
