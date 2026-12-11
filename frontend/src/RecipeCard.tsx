@@ -34,7 +34,7 @@ export default function RecipeCard({ recipe, measurementSystem, children }: Reci
   const source = safeSource(recipe.url);
 
   return (
-    <article className="rounded-[14px] border border-line bg-paper p-6 wrap-anywhere">
+    <article className="flex flex-col items-start rounded-[14px] border border-line bg-paper p-6 wrap-anywhere">
       {Number.isFinite(recipe.matchScore) && (
         <span className="inline-block rounded-full bg-[#eaf0df] px-2.5 py-1.5 text-[11px] text-forest">
           {recipe.matchScore}% of your ingredients used
@@ -50,8 +50,6 @@ export default function RecipeCard({ recipe, measurementSystem, children }: Reci
           {source.hostname.replace(/^www\./, "")}
         </p>
       )}
-      {children}
-
       {!!recipe.missing?.length && (
         <p className="mt-3 text-[11px] text-muted">
           Not used: {recipe.missing.join(", ")}
@@ -86,15 +84,20 @@ export default function RecipeCard({ recipe, measurementSystem, children }: Reci
         )}
       </details>
 
-      {source && (
-        <a
-          className="text-xs font-semibold underline underline-offset-4"
-          href={source.href}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Original recipe ↗
-        </a>
+      {(source || children) && (
+        <footer className="mt-auto flex w-full flex-wrap items-end justify-end gap-2">
+          {source && (
+            <a
+              className="mr-auto py-2 text-xs font-semibold underline underline-offset-4"
+              href={source.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Original recipe ↗
+            </a>
+          )}
+          {children}
+        </footer>
       )}
     </article>
   );

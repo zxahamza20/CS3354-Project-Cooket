@@ -174,9 +174,7 @@ export default function App() {
     <>
       <header className="flex w-full items-center justify-between px-5 py-6 sm:px-8">
         <a className="brand inline-flex items-center gap-3" href="/">
-          <span aria-hidden="true" className="flex size-8.75 shrink-0 items-center justify-center rounded-full bg-forest font-display text-[24px] leading-none tracking-normal text-white">
-            <span className="-translate-y-0.5">c.</span>
-          </span>
+          <img src="/cooket-favicon.png" alt="" width={40} height={40} className="size-10 shrink-0" />
 
           <span>cooket</span>
         </a>
