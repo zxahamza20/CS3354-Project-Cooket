@@ -172,7 +172,7 @@ export default function App() {
 
   return (
     <>
-      <header className="flex w-full items-center justify-between px-5 py-6 sm:px-8">
+      <header className="flex w-full flex-wrap items-center justify-between gap-y-2 px-5 py-6 sm:px-8 md:flex-nowrap">
         <a className="brand inline-flex items-center gap-1" href="/">
           <img src="/cooket-favicon.png" alt="" width={60} height={60} className="size-15 shrink-0" />
 
@@ -180,23 +180,27 @@ export default function App() {
         </a>
 
         {userId && (
-          <nav aria-label="Recipe views" className="flex flex-wrap gap-x-3 text-sm font-semibold text-forest">
-            <button
-              type="button"
-              aria-pressed={!showingFavorites}
-              onClick={() => setFavoritesUserId(null)}
-              className="aria-pressed:underline underline-offset-4"
-            >
-              Search
-            </button>
-            <button
-              type="button"
-              aria-pressed={showingFavorites}
-              onClick={() => setFavoritesUserId(userId)}
-              className="aria-pressed:underline underline-offset-4"
-            >
-              Favorites
-            </button>
+          <nav aria-label="Recipe views" className="order-last flex w-full justify-center md:order-none md:w-auto">
+            <div className="inline-flex items-center gap-1 rounded-full border border-line bg-sage p-1">
+              <button
+                type="button"
+                aria-pressed={!showingFavorites}
+                onClick={() => setFavoritesUserId(null)}
+                className="recipe-view-option"
+              >
+                <span aria-hidden="true" className="recipe-view-search-icon" />
+                Search
+              </button>
+              <button
+                type="button"
+                aria-pressed={showingFavorites}
+                onClick={() => setFavoritesUserId(userId)}
+                className="recipe-view-option"
+              >
+                <span aria-hidden="true" className="text-base leading-none">★</span>
+                Favorites
+              </button>
+            </div>
           </nav>
         )}
 
