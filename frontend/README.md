@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Keep the frontend and backend running while searching. The frontend does not need an environment file or API key; the Tavily key stays in `backend/.env.local`.
+Open **http://localhost:5173**. Keep the frontend and backend running while searching. Use the Supabase publishable settings from the main setup instructions for Google sign-in.
 
 ## Source files
 
@@ -29,19 +29,29 @@ Open **http://localhost:5173**. Keep the frontend and backend running while sear
 
 1. Enter ingredients separated by commas or choose an example.
 2. Choose Flexible mode to allow extra ingredients, or Strict mode to use the listed ingredients plus water, oil, salt, and pepper.
-3. Optionally enter flavor, food type, and texture preferences, and choose a sort order.
-4. Select Search recipes.
+3. Optionally enter flavor, food type, and texture preferences.
+4. Choose Best match or Most popular, then select Search recipes to open the results page.
 5. Expand Recipe details to read ingredients and instructions, or follow the original recipe link.
 
-The page displays loading, no-results, and error messages. Searching requires signing in with Google.
+The page displays loading, no-results, and error messages. Sign in with Google before searching.
 
 ## Backend connection
 
-The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, `sort`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the returned `recipes` array and the AI summary from `meta.ai`. See the [scraper documentation](../docs/Scraper%20Docs/Scraper.md) for the response format.
+The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, `sort`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the ranked recipes and available preference results. [Scraper API format](../docs/Scraper%20Docs/Scraper.md)
 
 During development, Vite forwards `/api` and `/health` requests to http://localhost:3000. If the backend port changes, update the proxy in `vite.config.ts`.
 
-The match score shows the percentage of the user's ingredients used in a recipe. "Also needs" lists the extra ingredients the recipe requires. Preferences are judged by the Nemotron AI agent: each card shows its preference fit and reason, and recipes that contradict the preferences are filtered out (listed under "filtered out").
+The match score shows the percentage of the user's ingredients used in a recipe. Cards list additional ingredients separately. When enabled, Nemotron evaluates flavor, food type, and texture preferences against existing recipes.
+
+## Recipe units
+
+The Recipe units selector applies to search results and favorites. Original shows the source ingredient lines. Metric and US customary convert supported mass and volume amounts within the same dimension. Unqualified cups, spoons, and other customary volume units use U.S. measures. Converted amounts are rounded to four significant digits. Choose Original for source measurements. [NIST conversion factors](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9)
+
+Counts, package sizes, compound amounts, and explicitly regional or ambiguous measures appear as written. The selector applies to displayed ingredient quantities. Saved recipes keep their source quantities and instructions. You can type measured ingredients such as `500 g chicken, 1 cup rice`. Search compares ingredient names.
+
+## Favorites backups
+
+Open Favorites while signed in and choose Export favorites to download a `cooket-favorites.json` backup with the original recipe details. Choose Import favorites to add recipes from a Cooket backup of up to 10 MiB to the signed-in account. Cooket validates the file before saving and keeps the existing favorite for any matching recipe URL. If saving stops partway through, import the same file again to add the remaining recipes.
 
 ## Commands
 
@@ -51,9 +61,10 @@ Run these inside `frontend/`:
 | --- | --- |
 | `npm run dev` | Start the development server at http://localhost:5173. |
 | `npm run build` | Check TypeScript and create the production files in `dist/`. |
+| `npm test` | Run the measurement conversion and favorites backup tests. |
 | `npm run preview` | Preview the production build locally after building. |
 
-The preview server only serves the frontend build; it does not use the development API proxy. To search from a production build, configure the host to route `/api` to the backend.
+To test search with the production build, start Express after building. It serves both the frontend and API on the same origin. Follow the [production setup](../README.md#run-the-production-build) for hosting and OAuth configuration.
 
 ## Checking changes
 

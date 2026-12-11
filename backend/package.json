@@ -8,10 +8,13 @@
   "main": "server.js",
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env server.js",
+    "test:live": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --test test-live/recipes.test.js",
     "seed": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/seed.js",
+    "seed:demo": "node --env-file-if-exists=.env.local --env-file-if-exists=.env db/seed-recipes.js",
     "measure": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/measure-qr01.js",
-    "check-env":"node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/check-env.js"  },
+    "check-env": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/check-env.js",
+    "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env server.js"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
     "express": "^5.3.0",

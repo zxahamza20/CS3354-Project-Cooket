@@ -4,24 +4,45 @@
 
 Scraped recipes are stored in Supabase (Postgres) so repeat searches don't have to scrape again. A live scrape takes 2 to 6 seconds, a database lookup takes about 0.1 seconds (see `spikes/S-01`), which is what lets cached searches meet QR-01's 3 second target.
 
-The database is optional. If the Supabase keys aren't set, or Supabase is down, every search just scrapes live like before.
+Supabase provides account authentication and favorites storage. If a recipe catalog lookup fails after authentication, search falls back to live scraping.
 
 ## Setup
 
-The team shares one Supabase project, ask the database owner for the URL and secret key. Add them to backend/.env next to the Tavily key, and don't commit it.
+The team shares one Supabase project. Ask the database owner (Siddharth) for the URL, backend secret key, and publishable key in a private chat. Never put real keys in Git, the P3 PDF, screenshots, or group chat history that gets committed.
+
+1. Copy `backend/env.example` to `backend/.env.local` and fill in `TAVILY_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY`.
+2. Copy `frontend/env.example` to `frontend/.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+3. If both `backend/.env.local` and `backend/.env` exist, values in `.env` win (see `npm start`).
 
 ```
+# backend/.env.local
+TAVILY_API_KEY=tvly-...
 SUPABASE_URL=https://your-project-id.supabase.co
-SUPABASE_SECRET_KEY=sb_secret_your_key_here
+SUPABASE_SECRET_KEY=sb_secret_...
 ```
 
-Use the project URL with nothing after `.supabase.co`, and the secret key (starts with `sb_secret_`), not the publishable one. Only the backend talks to Supabase, the browser never sees the key.
+```
+# frontend/.env.local
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
 
-To create the tables in a new Supabase project, paste `backend/db/schema.sql` into the Supabase SQL Editor and run it once.
+Use the project URL from Supabase Project Settings → API. The backend key starts with `sb_secret_` and must stay on the server only (it acts as the Postgres `service_role`). The publishable/anon key is the only one allowed in the browser.
+
+To set up a new Supabase project, run `backend/db/schema.sql` and `backend/db/favorites.sql` in the Supabase SQL Editor. An existing Cooket project only needs the new `favorites.sql` migration to enable favorites.
+
+Use `npm run seed` from `backend/` to populate the catalog from recipe sources. For a test database, `npm run seed:demo` adds a small synthetic catalog without scraping:
+
+```
+cd backend
+npm run seed:demo
+```
+
+After seeding the test database, restart the backend to refresh its in-memory catalog. A signed-in search for `pasta, tomatoes, garlic` should then use the stored recipes.
 
 ## Schema
 
-One table, `recipes`. Columns match what `extractRecipe()` returns so stored recipes can go straight into `rankRecipes()`.
+The `recipes` table stores the shared search catalog. Its columns match what `extractRecipe()` returns so stored recipes can go straight into `rankRecipes()`.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -36,6 +57,12 @@ One table, `recipes`. Columns match what `extractRecipe()` returns so stored rec
 
 Row Level Security is on with no policies, and the backend's `service_role` only has select, insert and update (no delete). The public key can't read or write anything.
 
+## Favorites
+
+The private `favorites` table stores a copy of each saved recipe's URL, title, ingredients, and instructions so users can reopen it independently of the shared catalog. The primary key combines the Supabase user ID and recipe URL. Saving the same URL again keeps the original entry and its saved time. When an account is deleted, its favorites are deleted with it.
+
+`GET /api/favorites` returns the signed-in account's recipes, newest first. `POST /api/favorites` saves a recipe and returns whether it was already present. Both routes derive the account ID from the verified session. The table enables row-level security, and only the backend's service role has read and insert grants.
+
 ## How a search uses it
 
 > **Update (Dec 2026):** Searches no longer call `findStoredRecipes()` directly. At startup the server loads every stored recipe with `loadAllRecipes()` into an in-memory catalog (`backend/catalog/`), searches that copy with exact matching plus Nemotron embeddings, and saves new recipes through `saveRecipes()` and a local file mirror. The 3-full-matches rule below still decides whether to scrape live. See [Decisions SD-07](Scraper%20Docs/Decisions.md#sd-07-in-memory-recipe-catalog-with-embeddings-supabase-plus-a-local-file-mirror). The description below is the original design, and `findStoredRecipes()` is kept for `spikes/S-01`.
@@ -43,8 +70,11 @@ Row Level Security is on with no policies, and the backend's `service_role` only
 Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape.js.
 
 - client.js: creates the Supabase client, or null if the keys aren't set
-- recipes.js: `findStoredRecipes()` and `saveRecipes()`
+- recipes.js / recipeStore.js: `findStoredRecipes()` and `saveRecipes()` (store factory used by tests)
 - schema.sql: the table, RLS and grants
+- seed-recipes.js: fixture catalog for demos (`npm run seed:demo`)
+- test/recipes.test.js: risk-relevant unit tests for the store (`npm test`)
+- test-live/recipes.test.js: optional live test that writes three fixture rows (`npm run test:live`)
 
 1. `findStoredRecipes()` loads up to 50 stored recipes whose `ingredients_search` contains any of the searched ingredients, with plural endings dropped so "tomatoes" also finds "tomato".
 2. Those candidates go through `rankRecipes()` from score.js. If at least 3 of them get a matchScore of 100 (`MIN_FULL_MATCHES`), they're returned, no scraping. Using score.js here means the database and the results always agree on what counts as a match.
@@ -52,7 +82,7 @@ Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape
 
 Recipes are saved before ranking because `rankRecipes()` drops the `text` field, and stored recipes need it for tie-breaking like scraped ones.
 
-If a lookup or save fails, it's logged in the server console and the search carries on with live scraping, so Supabase being down slows searches but never fails them (risk R1). The API format doesn't change, see Scraper.md.
+If the catalog cannot load from Supabase, it tries its local recipe file. Signed-in searches still depend on Supabase Auth. [Scraper API format](Scraper%20Docs/Scraper.md)
 
 ## Design decisions
 

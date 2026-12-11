@@ -1,5 +1,8 @@
 node_modules/
-.env.*
 .env
-# Scraped recipes and their embeddings: third-party content, never committed
+.env.*
+!.env.example
+# Tracked template (no secrets): env.example
+!env.example
+# Local catalog and embeddings.
 data/

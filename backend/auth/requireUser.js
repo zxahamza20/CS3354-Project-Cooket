@@ -7,7 +7,7 @@ export async function requireUser(req, res, next) {
 
   const token = req.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
   if (!token) {
-    return res.status(401).json({ error: "Please sign in to search" });
+    return res.status(401).json({ error: "Please sign in to continue" });
   }
 
   const { data, error } = await supabase.auth.getUser(token);
