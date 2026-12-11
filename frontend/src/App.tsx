@@ -285,26 +285,39 @@ export default function App() {
         )}
 
         {session ? (
-          <div className="flex items-center gap-3">
-            <span className="hidden text-sm sm:inline">
-              {session.user.email}
-            </span>
-
-            <button
-              type="button"
-              onClick={signOut}
-              className="rounded-[9px] bg-forest px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Sign out
-            </button>
-          </div>
+          <details
+            className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+          >
+            <summary aria-label="Account" className="flex size-11 list-none items-center justify-center rounded-full border border-line bg-paper text-forest hover:bg-sage [&::-webkit-details-marker]:hidden">
+              <span className="person-icon" aria-hidden="true" />
+            </summary>
+            <div className="absolute right-0 z-10 mt-2 w-max rounded-xl border border-line bg-paper p-1 shadow-md">
+              <button
+                type="button"
+                onClick={signOut}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-forest hover:bg-sage"
+              >
+                Sign out
+              </button>
+            </div>
+          </details>
         ) : (
           <button
             type="button"
             onClick={signIn}
-            className="rounded-[9px] bg-forest px-5 py-2.5 text-sm font-semibold text-white"
+            className="inline-flex items-center gap-2 rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#24462f]"
           >
-            Sign in with Google
+            <span className="person-icon" aria-hidden="true" />
+            Sign in
           </button>
         )}
 

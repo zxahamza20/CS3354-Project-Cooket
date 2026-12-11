@@ -79,4 +79,16 @@
   .recipe-view-search-icon::after {
     @apply absolute -right-1 -bottom-0.5 h-[1.5px] w-1.5 rotate-45 rounded-full bg-current content-[''];
   }
+
+  .person-icon {
+    @apply relative inline-block size-5 shrink-0;
+  }
+
+  .person-icon::before {
+    @apply absolute left-1/2 top-px size-2 -translate-x-1/2 rounded-full border-[1.5px] border-current content-[''];
+  }
+
+  .person-icon::after {
+    @apply absolute bottom-px left-1/2 h-2 w-3.5 -translate-x-1/2 rounded-t-full rounded-b-sm border-[1.5px] border-current content-[''];
+  }
 }
