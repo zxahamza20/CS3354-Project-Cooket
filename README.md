@@ -28,7 +28,7 @@ npm install
 npx playwright install chromium
 ```
 
-Create `backend/.env.local` with your own key:
+Copy `backend/env.example` to `backend/.env.local`, then fill in the team keys (ask the database owner privately — never commit them):
 
 ```env
 TAVILY_API_KEY=your-key-here
@@ -36,9 +36,9 @@ SUPABASE_URL=https://your-project-id.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_your_key_here
 ```
 
-The Supabase settings are required for signed-in searches. Ask the database owner for the values. See the [database documentation](docs/Database.md) for the recipe table setup.
+The Supabase settings are required for signed-in searches. See the [database documentation](docs/Database.md) for table setup and `npm run seed`.
 
-Keep this file local and do not commit it. If both `.env.local` and `.env` exist, values in `.env` take precedence.
+Keep `.env.local` local and do not commit it. If both `.env.local` and `.env` exist, values in `.env` take precedence.
 
 Start the backend:
 
@@ -50,7 +50,7 @@ The backend runs at http://localhost:3000. You can check it at http://localhost:
 
 ### Terminal 2: frontend
 
-Create `frontend/.env.local` using the same Supabase project:
+Copy `frontend/env.example` to `frontend/.env.local` and use the same Supabase project (publishable key only):
 
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co

@@ -8,16 +8,37 @@ Supabase provides account authentication and favorites storage. If a recipe cata
 
 ## Setup
 
-The team shares one Supabase project, ask the database owner for the URL and secret key. Add them to backend/.env next to the Tavily key, and don't commit it.
+The team shares one Supabase project. Ask the database owner (Siddharth) for the URL, backend secret key, and publishable key in a private chat. Never put real keys in Git, the P3 PDF, screenshots, or group chat history that gets committed.
+
+1. Copy `backend/env.example` to `backend/.env.local` and fill in `TAVILY_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY`.
+2. Copy `frontend/env.example` to `frontend/.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+3. If both `backend/.env.local` and `backend/.env` exist, values in `.env` win (see `npm start`).
 
 ```
+# backend/.env.local
+TAVILY_API_KEY=tvly-...
 SUPABASE_URL=https://your-project-id.supabase.co
-SUPABASE_SECRET_KEY=sb_secret_your_key_here
+SUPABASE_SECRET_KEY=sb_secret_...
 ```
 
-Use the Supabase project URL and keep the `sb_secret_` key on the backend. Browser sign-in uses the publishable key.
+```
+# frontend/.env.local
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Use the project URL from Supabase Project Settings → API. The backend key starts with `sb_secret_` and must stay on the server only (it acts as the Postgres `service_role`). The publishable/anon key is the only one allowed in the browser.
 
 To set up a new Supabase project, run `backend/db/schema.sql` and `backend/db/favorites.sql` in the Supabase SQL Editor. An existing Cooket project only needs the new `favorites.sql` migration to enable favorites.
+
+Optional: after the keys work, seed a small demo catalog so a cache hit can be shown without scraping:
+
+```
+cd backend
+npm run seed
+```
+
+Then a signed-in search for `pasta, tomatoes, garlic` should be answered from stored recipes.
 
 ## Schema
 
@@ -47,8 +68,10 @@ The private `favorites` table stores a copy of each saved recipe's URL, title, i
 Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape.js.
 
 - client.js: creates the Supabase client, or null if the keys aren't set
-- recipes.js: `findStoredRecipes()` and `saveRecipes()`
+- recipes.js / recipeStore.js: `findStoredRecipes()` and `saveRecipes()` (store factory used by tests)
 - schema.sql: the table, RLS and grants
+- seed-recipes.js: fixture catalog for demos (`npm run seed`)
+- test/recipes.test.js: risk-relevant unit tests for the store (`npm test`)
 
 1. `findStoredRecipes()` loads up to 50 stored recipes whose `ingredients_search` contains any of the searched ingredients, with plural endings dropped so "tomatoes" also finds "tomato".
 2. Those candidates go through `rankRecipes()` from score.js. If at least 3 of them get a matchScore of 100 (`MIN_FULL_MATCHES`), they're returned, no scraping. Using score.js here means the database and the results always agree on what counts as a match.
