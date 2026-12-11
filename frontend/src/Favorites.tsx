@@ -20,22 +20,20 @@ export function FavoriteButton({ recipe, userId }: { recipe: Recipe; userId: str
   }
 
   return (
-    <div className="mt-4">
-      {!complete && (
-        <button
-          type="button"
-          onClick={save}
-          disabled={state === "saving"}
-          className="rounded-[9px] border border-line px-3 py-2 text-xs font-semibold text-forest hover:bg-[#eaf0df] disabled:opacity-60"
-        >
-          {state === "saving" ? "Saving…" : "Save to favorites"}
-        </button>
-      )}
+    <div className="text-right">
       <p role="status" className="text-xs text-muted">
-        {state === "saved" && "Saved to favorites."}
         {state === "alreadySaved" && "Already in favorites."}
         {state === "error" && "Could not save this recipe. Try again."}
       </p>
+      <button
+        type="button"
+        onClick={save}
+        disabled={complete || state === "saving"}
+        className="inline-flex items-center gap-1.5 rounded-[9px] border border-line px-3 py-2 text-xs font-semibold text-forest enabled:hover:bg-[#eaf0df] disabled:opacity-60"
+      >
+        <span aria-hidden="true">★</span>
+        <span aria-live="polite">{complete ? "Favorited" : state === "saving" ? "Saving…" : "Favorite"}</span>
+      </button>
     </div>
   );
 }

@@ -59,4 +59,36 @@
   .brand {
     @apply text-[27px] font-bold tracking-[-1px] no-underline;
   }
+
+  .recipe-view-option {
+    @apply inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-forest transition-colors;
+  }
+
+  .recipe-view-option[aria-pressed="false"]:hover {
+    @apply bg-paper;
+  }
+
+  .recipe-view-option[aria-pressed="true"] {
+    @apply bg-forest text-white shadow-sm;
+  }
+
+  .recipe-view-search-icon {
+    @apply relative mr-0.5 size-3 rounded-full border-[1.5px] border-current;
+  }
+
+  .recipe-view-search-icon::after {
+    @apply absolute -right-1 -bottom-0.5 h-[1.5px] w-1.5 rotate-45 rounded-full bg-current content-[''];
+  }
+
+  .person-icon {
+    @apply relative inline-block size-5 shrink-0;
+  }
+
+  .person-icon::before {
+    @apply absolute left-1/2 top-px size-2 -translate-x-1/2 rounded-full border-[1.5px] border-current content-[''];
+  }
+
+  .person-icon::after {
+    @apply absolute bottom-px left-1/2 h-2 w-3.5 -translate-x-1/2 rounded-t-full rounded-b-sm border-[1.5px] border-current content-[''];
+  }
 }

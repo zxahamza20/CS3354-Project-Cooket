@@ -16,6 +16,7 @@ app.use("/api", (_req, res) => {
 // Serve the Vite build when it is present, using the same origin as the API.
 const frontendDist = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
 app.use(express.static(frontendDist));
+app.get("/recipes", (_req, res) => res.sendFile("index.html", { root: frontendDist }));
 
 const port = process.env.PORT || 3000; // You can use environment variables for port configuration
 app.listen(port, () => {
