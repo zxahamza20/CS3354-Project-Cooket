@@ -9,10 +9,27 @@ import RecipeCard from "./RecipeCard";
 import type { Recipe } from "./RecipeCard";
 import { supabase } from "./supabase";
 
-type SearchState = "idle" | "loading" | "success" | "error";
-
-const initialMessage = "";
 const measurementStorageKey = "cooket-measurement-system";
+const recipesPath = "/recipes";
+
+interface RecipeSearch {
+  ingredients: string;
+  query: string;
+}
+
+interface SearchResult {
+  search: RecipeSearch;
+  userId: string;
+  recipes: Recipe[];
+  error?: string;
+}
+
+function readRecipeSearch(): RecipeSearch | null {
+  if (window.location.pathname !== recipesPath) return null;
+  const search = window.history.state?.cooketSearch;
+  if (typeof search?.ingredients !== "string" || typeof search?.query !== "string") return null;
+  return search;
+}
 
 function readMeasurementSystem(): MeasurementSystem {
   try {
@@ -25,27 +42,37 @@ function readMeasurementSystem(): MeasurementSystem {
 }
 
 export default function App() {
-
-  const [ingredients, setIngredients] = useState("");
-
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-
-  const [state, setState] = useState<SearchState>("idle");
-
-  const [message, setMessage] = useState(initialMessage);
+  const [recipeSearch, setRecipeSearch] = useState(readRecipeSearch);
+  const [ingredients, setIngredients] = useState(recipeSearch?.ingredients ?? "");
+  const [formDefaults] = useState(() => new URLSearchParams(recipeSearch?.query));
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [formMessage, setFormMessage] = useState("");
   const [measurementSystem, setMeasurementSystem] = useState(readMeasurementSystem);
 
   const ingredientInput = useRef<HTMLTextAreaElement>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
-  const searching = state === "loading";
-
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [favoritesUserId, setFavoritesUserId] = useState<string | null>(null);
   const userId = session?.user.id;
   const showingFavorites = !!userId && favoritesUserId === userId;
+  const showingResults = recipeSearch !== null && !showingFavorites;
+  const activeResult = result?.search === recipeSearch && result?.userId === userId ? result : null;
+  const recipes = activeResult?.recipes ?? [];
+  const searching = showingResults && (session === undefined || (!!userId && !activeResult));
+  const resultsMessage = searching
+    ? "Searching recipes…"
+    : !userId
+      ? "Sign in with Google to search for recipes."
+      : activeResult?.error || (recipes.length
+        ? "Check each recipe for extra ingredients."
+        : "No recipes found. Try fewer ingredients or Flexible mode.");
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setSession(null);
+      return;
+    }
 
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
 
@@ -56,9 +83,92 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    function restorePage() {
+      setRecipeSearch(readRecipeSearch());
+      setFavoritesUserId(null);
+      setFormMessage("");
+    }
+    window.addEventListener("popstate", restorePage);
+    return () => window.removeEventListener("popstate", restorePage);
+  }, []);
+
+  useEffect(() => {
+    if (!recipeSearch || !userId) return;
+    const search = recipeSearch;
+    const account = userId;
+    const controller = new AbortController();
+
+    async function loadRecipes() {
+      try {
+        const current = (await supabase?.auth.getSession())?.data.session;
+        if (controller.signal.aborted) return;
+        if (current?.user.id !== account) {
+          throw new Error("Your sign-in has expired, please sign in again.");
+        }
+
+        const response = await fetch(`/api/webscrape?${search.query}`, {
+          headers: { Authorization: `Bearer ${current.access_token}` },
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || "Search failed. Please try again.");
+        if (!Array.isArray(payload?.recipes)) throw new Error("Could not load recipes. Please try again.");
+        if (!controller.signal.aborted) setResult({ search, userId: account, recipes: payload.recipes });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const message = error instanceof TypeError
+          ? "Cannot connect. Please try again."
+          : error instanceof Error ? error.message : "Search failed. Please try again.";
+        setResult({ search, userId: account, recipes: [], error: message });
+      }
+    }
+    void loadRecipes();
+    return () => controller.abort();
+  }, [recipeSearch, userId]);
+
+  useEffect(() => {
+    if (showingResults) {
+      window.scrollTo(0, 0);
+      resultsHeading.current?.focus({ preventScroll: true });
+    }
+  }, [showingResults, recipeSearch]);
+
+  function openSearch() {
+    if (window.location.pathname === recipesPath) window.history.pushState(null, "", "/");
+    setRecipeSearch(null);
+    setFavoritesUserId(null);
+    setResult(null);
+    setFormMessage("");
+  }
+
+  function editSearch() {
+    if (recipeSearch) {
+      const params = new URLSearchParams(recipeSearch.query);
+      setIngredients(recipeSearch.ingredients);
+      const form = ingredientInput.current?.form;
+      if (form) {
+        for (const input of form.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
+          input.checked = input.value === params.get("mode");
+        }
+        for (const name of ["flavor", "foodtype", "texture"]) {
+          const input = form.elements.namedItem(name);
+          if (input instanceof HTMLInputElement) input.value = params.get(name) ?? "";
+        }
+      }
+    }
+    openSearch();
+    requestAnimationFrame(() => ingredientInput.current?.focus());
+  }
+
+  function openFavorites() {
+    openSearch();
+    setFavoritesUserId(userId ?? null);
+  }
+
   async function signIn() {
     if (!supabase) {
-      setMessage("Sign-in is not available right now.");
+      setFormMessage("Sign-in is not available right now.");
       return;
     }
 
@@ -67,15 +177,12 @@ export default function App() {
       options: { redirectTo: window.location.origin },
     });
 
-    if (error) setMessage("Could not start sign-in. Please try again.");
+    if (error) setFormMessage("Could not start sign-in. Please try again.");
   }
 
   async function signOut() {
     await supabase?.auth.signOut();
-    setFavoritesUserId(null);
-    setRecipes([]);
-    setState("idle");
-    setMessage(initialMessage);
+    openSearch();
   }
 
   function changeMeasurementSystem(system: MeasurementSystem) {
@@ -87,14 +194,13 @@ export default function App() {
     }
   }
 
-  async function search(event: SubmitEvent<HTMLFormElement>) {
+  function search(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (searching) return;
 
     if (!session) {
-      setState("error");
-      setMessage("Sign in with Google to search for recipes.");
+      setFormMessage("Sign in with Google to search for recipes.");
       return;
     }
 
@@ -122,53 +228,27 @@ export default function App() {
       if (value) params.set(key, value);
     }
 
-    setState("loading");
-
-    setRecipes([]);
-
-    setMessage(
-      "Searching recipes…",
-    );
-
-    try {
-      const token = (await supabase?.auth.getSession())?.data.session?.access_token;
-      if (!token) {
-        throw new Error("Your sign-in has expired, please sign in again.");
-      }
-
-      const response = await fetch(`/api/webscrape?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      const payload = await response.json().catch(() => null);
-
-      if (!response.ok)
-        throw new Error(payload?.error || "Search failed. Please try again.");
-
-      if (!Array.isArray(payload?.recipes))
-        throw new Error("Could not load recipes. Please try again.");
-
-      setRecipes(payload.recipes);
-
-      setState("success");
-
-      setMessage(
-        payload.recipes.length
-          ? "Check each recipe for extra ingredients."
-          : "No recipes found. Try fewer ingredients or Flexible mode.",
-      );
-    } catch (error) {
-      setState("error");
-
-      setMessage(
-        error instanceof TypeError
-          ? "Cannot connect. Please try again."
-          : error instanceof Error
-            ? error.message
-            : "Search failed. Please try again.",
-      );
-    }
+    const nextSearch = { ingredients, query: params.toString() };
+    window.history.pushState({ cooketSearch: nextSearch }, "", recipesPath);
+    setFormMessage("");
+    setRecipeSearch(nextSearch);
   }
+
+  const recipeUnits = (
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor="recipe-units" className="text-xs font-semibold">Recipe units</label>
+      <select
+        id="recipe-units"
+        className="rounded-[9px] border border-line bg-paper px-3 py-2 text-sm"
+        value={measurementSystem}
+        onChange={(event) => changeMeasurementSystem(event.target.value as MeasurementSystem)}
+      >
+        <option value="original">Original</option>
+        <option value="metric">Metric</option>
+        <option value="us">US customary</option>
+      </select>
+    </div>
+  );
 
   return (
     <>
@@ -185,7 +265,7 @@ export default function App() {
               <button
                 type="button"
                 aria-pressed={!showingFavorites}
-                onClick={() => setFavoritesUserId(null)}
+                onClick={editSearch}
                 className="recipe-view-option"
               >
                 <span aria-hidden="true" className="recipe-view-search-icon" />
@@ -194,7 +274,7 @@ export default function App() {
               <button
                 type="button"
                 aria-pressed={showingFavorites}
-                onClick={() => setFavoritesUserId(userId)}
+                onClick={openFavorites}
                 className="recipe-view-option"
               >
                 <span aria-hidden="true" className="text-base leading-none">★</span>
@@ -231,7 +311,7 @@ export default function App() {
       </header>
 
       <main className="w-full px-5 sm:px-8">
-        <section hidden={showingFavorites} className="pt-10 pb-9 text-center sm:pt-15">
+        <section hidden={showingFavorites || showingResults} className="pt-10 pb-9 text-center sm:pt-15">
           <h1 className="my-4.5 font-display text-[clamp(44px,6vw,70px)] leading-[1.12] tracking-[-2px]">
             Find <em className="text-[#6a8154]">recipes.</em>
           </h1>
@@ -239,7 +319,7 @@ export default function App() {
         </section>
 
         <section
-          hidden={showingFavorites}
+          hidden={showingFavorites || showingResults}
           className="mx-auto max-w-185 rounded-[20px] border border-line bg-paper px-4.5 py-5.5 shadow-[0_8px_40px_#243a2410] sm:p-8"
           aria-labelledby="search-title"
         >
@@ -327,7 +407,7 @@ export default function App() {
                     type="radio"
                     name="mode"
                     value={mode.value}
-                    defaultChecked={mode.value === "flexible"}
+                    defaultChecked={mode.value === (formDefaults.get("mode") ?? "flexible")}
                   />
 
                   <span>
@@ -362,6 +442,7 @@ export default function App() {
                       name={field.name}
                       className="field"
                       placeholder={`e.g. ${field.example}`}
+                      defaultValue={formDefaults.get(field.name) ?? ""}
                       maxLength={80}
                     />
                   </label>
@@ -378,62 +459,54 @@ export default function App() {
               {searching ? "Searching…" : "Search recipes"}
               <span aria-hidden="true">→</span>
             </button>
+            {formMessage && (
+              <p role="status" className="mt-3 text-sm text-[#9a3a27]">{formMessage}</p>
+            )}
           </form>
         </section>
 
-        <div className="mt-8 flex flex-wrap items-center justify-end gap-2">
-          <label htmlFor="recipe-units" className="text-xs font-semibold">Recipe units</label>
-          <select
-            id="recipe-units"
-            className="rounded-[9px] border border-line bg-paper px-3 py-2 text-sm"
-            value={measurementSystem}
-            onChange={(event) => changeMeasurementSystem(event.target.value as MeasurementSystem)}
-          >
-            <option value="original">Original</option>
-            <option value="metric">Metric</option>
-            <option value="us">US customary</option>
-          </select>
-        </div>
-
         {showingFavorites && (
-          <Favorites key={userId} userId={userId} measurementSystem={measurementSystem} />
+          <>
+            <div className="mx-auto mt-6 flex max-w-6xl justify-end">{recipeUnits}</div>
+            <Favorites key={userId} userId={userId} measurementSystem={measurementSystem} />
+          </>
         )}
-        <section
-          hidden={showingFavorites}
-          className="pt-11 pb-16"
-          aria-labelledby="results-title"
-          aria-busy={searching}
-        >
-          <div className="flex items-start justify-between gap-4 sm:items-center">
-            <div>
-              <h2 id="results-title" className="font-display text-[26px]">
-                Recipes
-              </h2>
+        {showingResults && (
+          <section className="mx-auto max-w-7xl pt-7 pb-16" aria-labelledby="results-title">
+            <button type="button" onClick={editSearch} className="text-sm font-semibold text-forest hover:underline">
+              <span aria-hidden="true">← </span>Edit search
+            </button>
+
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 id="results-title" ref={resultsHeading} tabIndex={-1} className="font-display text-[36px]">
+                  Recipes
+                </h1>
+                {activeResult && !activeResult.error && (
+                  <span className="text-xs text-muted">
+                    {recipes.length} recipe{recipes.length === 1 ? "" : "s"} found
+                  </span>
+                )}
+              </div>
+              {recipeUnits}
             </div>
 
-            {state === "success" && (
-              <span className="text-xs text-muted">
-                {recipes.length} recipe{recipes.length === 1 ? "" : "s"} found
-              </span>
-            )}
-          </div>
+            <p
+              role="status"
+              className={`py-6 text-[13px] leading-relaxed ${activeResult?.error || formMessage ? "text-[#9a3a27]" : "text-muted"}`}
+            >
+              {formMessage || resultsMessage}
+            </p>
 
-          <p
-            role="status"
-            aria-live="polite"
-            className={`py-6 text-[13px] leading-relaxed ${state === "error" ? "text-[#9a3a27]" : "text-muted"}`}
-          >
-            {message}
-          </p>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            {recipes.map((recipe, i) => (
-              <RecipeCard key={`${recipe.url}-${i}`} recipe={recipe} measurementSystem={measurementSystem}>
-                {userId && <FavoriteButton key={userId} userId={userId} recipe={recipe} />}
-              </RecipeCard>
-            ))}
-          </div>
-        </section>
+            <div className="grid gap-5 sm:grid-cols-2" aria-busy={searching}>
+              {recipes.map((recipe, i) => (
+                <RecipeCard key={`${recipe.url}-${i}`} recipe={recipe} measurementSystem={measurementSystem}>
+                  {userId && <FavoriteButton key={userId} userId={userId} recipe={recipe} />}
+                </RecipeCard>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
     </>
