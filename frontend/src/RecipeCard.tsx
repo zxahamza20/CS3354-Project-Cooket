@@ -10,6 +10,13 @@ export interface Recipe {
   matchScore?: number;
   matched?: string[];
   missing?: string[];
+  parsedIngredients?: { heading?: boolean }[];
+  extraIngredients?: string[];
+  totalMinutes?: number | null;
+  servings?: string | null;
+  rating?: { value: number; count: number | null } | null;
+  missingFields?: string[];
+  ai?: { fit: number; keep: boolean; reason: string };
 }
 
 function safeSource(value: string): URL | undefined {
@@ -19,9 +26,14 @@ function safeSource(value: string): URL | undefined {
     return ["http:", "https:"].includes(url.protocol) ? url : undefined;
 
   } catch {
-    
     return undefined;
   }
+}
+
+function formatTime(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }
 
 interface RecipeCardProps {
@@ -32,27 +44,53 @@ interface RecipeCardProps {
 
 export default function RecipeCard({ recipe, measurementSystem, children }: RecipeCardProps) {
   const source = safeSource(recipe.url);
+  const lines = recipe.parsedIngredients?.length === recipe.ingredients?.length
+    ? recipe.parsedIngredients
+    : undefined;
+  const servings = recipe.servings?.replace(/^\s*serves\s+|\s+servings?\s*$/gi, "").trim();
+  const details = [
+    source?.hostname.replace(/^www\./, ""),
+    recipe.totalMinutes ? formatTime(recipe.totalMinutes) : "",
+    servings ? `Serves ${servings}` : "",
+    recipe.rating ? `★ ${recipe.rating.value}${recipe.rating.count ? ` (${recipe.rating.count.toLocaleString()})` : ""}` : "",
+  ].filter(Boolean);
 
   return (
     <article className="flex flex-col items-start rounded-[14px] border border-line bg-paper p-6 wrap-anywhere">
-      {Number.isFinite(recipe.matchScore) && (
-        <span className="inline-block rounded-full bg-[#eaf0df] px-2.5 py-1.5 text-[11px] text-forest">
-          {recipe.matchScore}% of your ingredients used
-        </span>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {Number.isFinite(recipe.matchScore) && (
+          <span className="rounded-full bg-[#eaf0df] px-2.5 py-1.5 text-[11px] text-forest">
+            {recipe.matchScore}% of your ingredients used
+          </span>
+        )}
+        {recipe.ai && (
+          <span className="rounded-full bg-sage px-2.5 py-1.5 text-[11px] text-forest">
+            Preference fit {recipe.ai.fit}/10
+          </span>
+        )}
+      </div>
 
       <h3 className="my-4 font-display text-[25px]">
         {recipe.title || "Untitled recipe"}
       </h3>
 
-      {source && (
-        <p className="text-[11px] text-muted">
-          {source.hostname.replace(/^www\./, "")}
+      {details.length > 0 && <p className="text-[11px] text-muted">{details.join(" · ")}</p>}
+
+      {recipe.ai?.reason && (
+        <p className="mt-3 text-[12px] leading-relaxed">
+          <span className="font-semibold">Why it matched </span>{recipe.ai.reason}
         </p>
       )}
       {!!recipe.missing?.length && (
         <p className="mt-3 text-[11px] text-muted">
           Not used: {recipe.missing.join(", ")}
+        </p>
+      )}
+
+      {!!recipe.extraIngredients?.length && (
+        <p className="mt-1.5 text-[11px] text-muted">
+          Also needs {recipe.extraIngredients.slice(0, 6).join(", ")}
+          {recipe.extraIngredients.length > 6 && ` and ${recipe.extraIngredients.length - 6} more`}
         </p>
       )}
 
@@ -65,11 +103,19 @@ export default function RecipeCard({ recipe, measurementSystem, children }: Reci
         {recipe.ingredients?.length ? (
           <ul className="list-disc pl-5">
             {recipe.ingredients.map((item, i) => (
-              <li key={i}>{formatIngredient(item, measurementSystem)}</li>
+              <li key={i} className={lines?.[i]?.heading ? "-ml-5 mt-2 list-none font-semibold" : undefined}>
+                {lines?.[i]?.heading ? item : formatIngredient(item, measurementSystem)}
+              </li>
             ))}
           </ul>
         ) : (
           <p>See original recipe.</p>
+        )}
+
+        {!!recipe.missingFields?.length && (
+          <p className="mt-4 text-[11px] text-muted">
+            Details unavailable from the source include {recipe.missingFields.join(", ")}.
+          </p>
         )}
 
         <h4 className="mt-4 mb-2 text-xs font-semibold">Instructions</h4>

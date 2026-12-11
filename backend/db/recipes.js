@@ -19,3 +19,7 @@ export async function saveRecipes(recipes) {
 export async function findStoredRecipes(ingredients) {
   return store.findStoredRecipes(ingredients);
 }
+
+export async function loadAllRecipes() {
+  return store.loadAllRecipes();
+}

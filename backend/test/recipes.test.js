@@ -100,6 +100,43 @@ test("saveRecipes logs and returns saved 0 when upsert fails", async () => {
   assert.deepEqual(result, { saved: 0, error: { message: "permission denied" } });
 });
 
+test("loadAllRecipes orders and reads each catalog page until the last page", async () => {
+  const rows = Array.from({ length: 1001 }, (_, index) =>
+    recipe(`https://example.com/${index}`, `Recipe ${index}`, ["egg"]),
+  );
+  const ranges = [];
+  const order = [];
+  const query = {
+    select() {
+      return this;
+    },
+    order(column, options) {
+      order.push([column, options.ascending]);
+      return this;
+    },
+    async range(from, to) {
+      ranges.push([from, to]);
+      return { data: rows.slice(from, to + 1), error: null };
+    },
+  };
+  const store = createRecipeStore({ from: () => query });
+
+  assert.deepEqual(await store.loadAllRecipes(), rows);
+  assert.deepEqual(ranges, [[0, 999], [1000, 1999]]);
+  assert.deepEqual(order, [["created_at", true], ["id", true], ["created_at", true], ["id", true]]);
+});
+
+test("loadAllRecipes rejects on storage failure so the catalog can fall back", async () => {
+  const query = {
+    select() { return this; },
+    order() { return this; },
+    async range() { return { error: { message: "unavailable" } }; },
+  };
+  const store = createRecipeStore({ from: () => query });
+
+  await assert.rejects(store.loadAllRecipes(), /Loading stored recipes failed: unavailable/);
+});
+
 test("findStoredRecipes returns null when the database client is missing", async () => {
   const store = createRecipeStore(null);
   assert.equal(await store.findStoredRecipes(["pasta", "tomatoes", "garlic"]), null);

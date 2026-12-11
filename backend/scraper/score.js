@@ -1,100 +1,92 @@
-// Add more staples here. Strict mode doesn't require the user to list these.
-const PANTRY_STAPLES = ["water", "oil", "salt", "pepper"];
+import { canonicalName, lineCovered, lineUses, parseIngredientLine, simplify } from "./normalize.js";
 
-// Plurals that the rules in singularForms can't work out.
-// If you discover more, please add them here.
-const IRREGULAR = new Map([
-  ["leaves", "leaf"],
-  ["loaves", "loaf"],
-  ["halves", "half"],
-  ["knives", "knife"],
-  ["teeth", "tooth"],
-  ["geese", "goose"],
-  ["mice", "mouse"],
-]);
-
-// Lowercase and removes accents ("jalapeño" -> "jalapeno")
-function toWords(text) {
-  return String(text)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .split(/[^a-z]+/)
-    .filter(Boolean);
-}
-
-// Every form the word could have as a singular, including itself.
-// "peaches" -> peaches, peache, peach. "berries" -> berries, berrie, berry.
-// Words ending in "ss" (glass, bass) are already singular.
-function singularForms(word) {
-  const forms = new Set([word]);
-  if (IRREGULAR.has(word)) forms.add(IRREGULAR.get(word));
-  if (word.endsWith("s") && !word.endsWith("ss")) {
-    forms.add(word.slice(0, -1)); // eggs -> egg, quiches -> quiche
-    if (word.endsWith("es")) forms.add(word.slice(0, -2)); // peaches -> peach, tomatoes -> tomato
-    if (word.endsWith("ies")) forms.add(word.slice(0, -3) + "y"); // berries -> berry
+// Parsed lines are cached on the recipe object so ranking the same recipe twice doesn't parse it twice.
+export function parsedIngredients(recipe) {
+  if (!recipe.parsedIngredients) {
+    Object.defineProperty(recipe, "parsedIngredients", {
+      value: (recipe.ingredients ?? []).map(parseIngredientLine),
+      enumerable: false,
+    });
   }
-  return forms;
+  return recipe.parsedIngredients;
 }
 
-// Two words match when they are equal or share a singular form,
-// so "egg" matches "eggs" but not "eggplant".
-function sameWord(a, b) {
-  if (a === b) return true;
-  const formsOfB = singularForms(b);
-  return [...singularForms(a)].some((form) => formsOfB.has(form));
-}
-
-// True when every word of the phrase appears, in order, as whole words in the text.
-// "baking powder" matches "3 tsp baking powder" but not "baking soda".
-function hasPhrase(text, phrase) {
-  const textWords = toWords(text);
-  const phraseWords = toWords(phrase);
-  if (phraseWords.length === 0) return false;
-
-  for (let start = 0; start + phraseWords.length <= textWords.length; start++) {
-    if (phraseWords.every((word, i) => sameWord(textWords[start + i], word))) return true;
-  }
-  return false;
-}
-
-function scoreRecipe(recipe, ingredients) {
-  const recipeText = recipe.ingredients.join(" ").toLowerCase();
-  const matched = ingredients.filter((ingredient) => hasPhrase(recipeText, ingredient));
+// matchScore is the percentage of the user's ingredients the recipe uses (P1 Q3 assumption).
+export function scoreRecipe(recipe, ingredients) {
+  const lines = parsedIngredients(recipe);
+  const matched = ingredients.filter((ingredient) => lines.some((line) => lineUses(line, ingredient)));
   const missing = ingredients.filter((ingredient) => !matched.includes(ingredient));
-
   return {
-    ...recipe,
-    matchScore: Math.round((matched.length / ingredients.length) * 100),
+    matchScore: ingredients.length ? Math.round((matched.length / ingredients.length) * 100) : 0,
     matched,
     missing,
   };
 }
 
-// Every line of the recipe must be something the user has or a pantry staple.
-function isStrictMatch(recipe, ingredients) {
-  const allowed = [...ingredients, ...PANTRY_STAPLES].map((item) => item.toLowerCase());
-  return recipe.ingredients.every((line) => {
-    const lowerLine = line.toLowerCase();
-    return allowed.some((item) => hasPhrase(lowerLine, item));
-  });
+// Strict mode: every line must be something the user has, a pantry staple, or marked optional.
+export function isStrictMatch(recipe, ingredients) {
+  return parsedIngredients(recipe).every((line) => lineCovered(line, ingredients));
 }
 
-// temp until LLM
-function countTerms(recipe, terms) {
-  const recipeText = [recipe.title, recipe.text, ...recipe.ingredients, ...recipe.steps]
-    .join(" ")
-    .toLowerCase();
-  return terms.filter((term) => hasPhrase(recipeText, term)).length;
+// Lines the recipe needs that the user didn't list (staples, optional lines and headings excluded).
+export function extraIngredients(recipe, ingredients) {
+  return parsedIngredients(recipe)
+    .filter((line) => !lineCovered(line, ingredients))
+    .map((line) => line.name);
 }
 
-export function rankRecipes(recipes, { ingredients, flavor, foodtype, texture, mode }) {
+// How many preference words appear in the recipe text. Used to rank when the AI agent is not available.
+export function countTerms(recipe, terms) {
+  const text = ` ${[recipe.title, recipe.text, ...(recipe.ingredients ?? []), ...(recipe.steps ?? [])]
+    .map(canonicalName)
+    .join(" ")} `;
+  return terms.filter((term) => {
+    const wanted = canonicalName(term) || simplify(term);
+    return wanted && text.includes(` ${wanted} `);
+  }).length;
+}
+
+// The shape the API returns. Raw scraped fields stay as scraped; parsedIngredients adds the measurements.
+export function toResult(recipe, ingredients) {
+  const { text, ...rest } = recipe;
+  return {
+    ...rest,
+    ingredients: recipe.ingredients ?? [],
+    steps: recipe.steps ?? [],
+    parsedIngredients: parsedIngredients(recipe),
+    ...scoreRecipe(recipe, ingredients),
+    extraIngredients: extraIngredients(recipe, ingredients),
+  };
+}
+
+// FR-03 "popular": the source site's rating, weighted by how many people rated it (P2 Q7 assumption).
+export function popularity(recipe) {
+  const { value, count } = recipe.rating ?? {};
+  return Number.isFinite(value) ? value * Math.log10(1 + (count ?? 1)) : 0;
+}
+
+// Orders by matchScore, then preference fit (AI judgement if there is one, else preference words found),
+// then fewer extra ingredients needed. sort: "popular" puts site rating before preference fit (FR-03).
+export function rankRecipes(recipes, { ingredients, flavor, foodtype, texture, mode, sort }) {
   const terms = [flavor, foodtype, texture].flat().filter(Boolean);
   const candidates =
     mode === "strict" ? recipes.filter((recipe) => isStrictMatch(recipe, ingredients)) : recipes;
+  // If the AI judged some recipes but not others (a failed batch), the others count as neutral (5 of 10)
+  // rather than being compared on a different scale.
+  const anyJudged = candidates.some((recipe) => recipe.ai);
 
   return candidates
-    .map((recipe) => ({ ...scoreRecipe(recipe, ingredients), termCount: countTerms(recipe, terms) }))
-    .sort((a, b) => b.matchScore - a.matchScore || b.termCount - a.termCount)
-    .map(({ text, termCount, ...recipe }) => recipe);
+    .map((recipe) => ({
+      result: toResult(recipe, ingredients),
+      fit: recipe.ai?.fit ?? (anyJudged ? 5 : countTerms(recipe, terms)),
+      popularity: popularity(recipe),
+    }))
+    .sort(
+      (a, b) =>
+        b.result.matchScore - a.result.matchScore ||
+        (sort === "popular" ? b.popularity - a.popularity : 0) ||
+        b.fit - a.fit ||
+        a.result.extraIngredients.length - b.result.extraIngredients.length,
+    )
+    .map(({ result }) => result);
 }

@@ -3,6 +3,8 @@ import { rankRecipes } from "../scraper/score.js";
 export const MAX_STORED_RESULTS = 50;
 // With fewer stored recipes than this using every searched ingredient, search live instead.
 export const MIN_FULL_MATCHES = 3;
+const PAGE_SIZE = 1000;
+const MAX_LOADED = 20000;
 
 export function toRow(recipe) {
   return {
@@ -34,6 +36,25 @@ export function containsFilter(ingredient) {
 // Builds the store against a Supabase client (or null). Tests pass a fake client.
 export function createRecipeStore(db) {
   return {
+    // A failed catalog load lets the mirrored store reopen its local copy.
+    async loadAllRecipes() {
+      if (!db) return [];
+
+      const recipes = [];
+      for (let from = 0; from < MAX_LOADED; from += PAGE_SIZE) {
+        const { data, error } = await db
+          .from("recipes")
+          .select("url, title, ingredients, steps, text")
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw new Error(`Loading stored recipes failed: ${error.message}`);
+        recipes.push(...data);
+        if (data.length < PAGE_SIZE) break;
+      }
+      return recipes;
+    },
+
     // Saves scraped recipes, replacing any stored recipe with the same url.
     // Never throws: a failed save shouldn't stop the user getting their scraped results.
     async saveRecipes(recipes) {

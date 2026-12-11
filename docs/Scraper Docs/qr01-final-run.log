@@ -1,0 +1,117 @@
+QR-01 measurement: 100 searches, catalog 2888 recipes, AI on, 2026-12-07T11:43:48.502Z
+  1  2728 ms ok   catalog+live 10 results, judged 10  [mushrooms, onion, milk, tomatoes, salmon, broccoli] flexible
+  2  2384 ms ok   catalog+live 10 results, judged 10  [zucchini, shrimp, oats, garlic] flexible flavor=spicy
+  3  2327 ms ok   catalog+live 10 results, judged 10  [bacon, broccoli, banana, carrots] flexible foodtype=soup
+  4  2304 ms ok   catalog+live  0 results, judged 0  [beef, lemon, rice] strict texture=crispy
+  5  2310 ms ok   catalog+live  0 results, judged 0  [pasta, apples, milk] strict flavor=sweet
+  6  2309 ms ok   catalog+live  0 results, judged 0  [tofu, zucchini, shrimp] strict
+  7  2314 ms ok   catalog+live  0 results, judged 0  [chicken, rice] strict
+  8  1439 ms ok   catalog       9 results, judged 9  [carrots] strict
+  9  2328 ms ok   catalog+live 10 results, judged 10  [oats, shrimp, onion] flexible flavor=spicy
+ 10  1462 ms ok   catalog       6 results, judged 10  [tofu, cheese] flexible foodtype=soup
+ 11  1381 ms ok   catalog      10 results, judged 10  [mushrooms] flexible texture=crispy
+ 12  2303 ms ok   catalog+live  0 results, judged 0  [garlic] strict flavor=sweet
+ 13  2503 ms ok   catalog+live 10 results, judged 10  [tomatoes, shrimp, mushrooms, pasta, oats] flexible
+ 14  1512 ms ok   catalog      10 results, judged 10  [carrots, bacon] flexible
+ 15  1375 ms ok   catalog      10 results, judged 10  [flour] flexible
+ 16  1892 ms ok   catalog       5 results, judged 10  [milk, flour, butter, rice] flexible flavor=spicy
+ 17  2310 ms ok   catalog+live  0 results, judged 0  [apples, oats, carrots, rice, chicken, lemon, zucchini, flour, corn, tofu] strict foodtype=soup
+ 18  2533 ms ok   catalog+live  7 results, judged 10  [flour, black beans, rice, potatoes] flexible texture=crispy
+ 19  2499 ms ok   catalog+live  7 results, judged 10  [banana, salmon, butter, egg] flexible flavor=sweet
+ 20  1655 ms ok   catalog      10 results, judged 10  [lemon, sugar, oats] flexible
+ 21  1269 ms ok   catalog       4 results, judged 4  [potatoes] strict
+ 22  1428 ms ok   catalog      10 results, judged 10  [tofu, rice] flexible
+ 23  2306 ms ok   catalog+live  0 results, judged 0  [garlic, flour, onion, black beans] strict flavor=spicy
+ 24  2487 ms ok   catalog+live  9 results, judged 10  [butter, sugar, potatoes] flexible foodtype=soup
+ 25  2432 ms ok   catalog+live  9 results, judged 10  [mushrooms, zucchini, onion, oats, chicken, bread, tomatoes] flexible texture=crispy
+ 26  2309 ms ok   catalog+live  0 results, judged 0  [chicken, broccoli, egg, garlic] strict flavor=sweet
+ 27  1640 ms ok   catalog      10 results, judged 10  [egg, bacon, butter] flexible
+ 28  2269 ms ok   catalog+live  5 results, judged 5  [milk, carrots] strict
+ 29  2345 ms ok   catalog+live 10 results, judged 10  [sugar, apples, mushrooms] flexible
+ 30  1426 ms ok   catalog       7 results, judged 10  [oats, zucchini] flexible flavor=spicy
+ 31  1209 ms ok   catalog      10 results, judged 10  [zucchini] flexible foodtype=soup
+ 32  2476 ms ok   catalog+live  7 results, judged 10  [zucchini, flour, salmon, potatoes] flexible texture=crispy
+ 33  2493 ms ok   catalog+live  7 results, judged 10  [spinach, corn, garlic, butter, apples, salmon] flexible flavor=sweet
+ 34  1741 ms ok   catalog      10 results, judged 10  [bacon, cheese, chicken] flexible
+ 35  2554 ms ok   catalog+live 10 results, judged 10  [salmon, butter, chicken] flexible
+ 36  1422 ms ok   catalog      10 results, judged 10  [black beans] flexible
+Recipe judging: 1 of 5 batches failed (The operation was aborted due to timeout)
+ 37  2809 ms ok   catalog+live  7 results, judged 8  [pasta, cheese, broccoli, onion, egg, butter, banana, milk, apples] flexible flavor=spicy
+ 38  1237 ms ok   catalog       7 results, judged 10  [banana] flexible foodtype=soup
+ 39  1394 ms ok   catalog      10 results, judged 10  [broccoli] flexible texture=crispy
+ 40  1488 ms ok   catalog       8 results, judged 10  [black beans, zucchini] flexible flavor=sweet
+ 41  2663 ms ok   catalog+live 10 results, judged 10  [mushrooms, bacon, shrimp, tomatoes, broccoli, butter, garlic, bread, apples, salmon] flexible
+ 42  1367 ms ok   catalog      10 results, judged 10  [onion, broccoli] flexible
+ 43  2303 ms ok   catalog+live  0 results, judged 0  [tomatoes, beef, rice] strict
+ 44  2517 ms ok   catalog+live  9 results, judged 10  [banana, tofu, potatoes, bread] flexible flavor=spicy
+ 45  2442 ms ok   catalog+live  2 results, judged 10  [shrimp, spinach, garlic, salmon, oats, apples, pasta] flexible foodtype=soup
+ 46  1490 ms ok   catalog       9 results, judged 10  [butter, egg] flexible texture=crispy
+ 47  1327 ms ok   catalog      10 results, judged 10  [banana] flexible flavor=sweet
+ 48  1591 ms ok   catalog      10 results, judged 10  [rice, carrots, cheese] flexible
+ 49  2413 ms ok   catalog+live 10 results, judged 10  [chicken, banana, apples, tomatoes, mushrooms, salmon] flexible
+ 50  2025 ms ok   catalog      10 results, judged 10  [chicken, butter, onion, bread] flexible
+ 51  2311 ms ok   catalog+live  0 results, judged 0  [shrimp] strict flavor=spicy
+ 52  1707 ms ok   catalog      10 results, judged 10  [tomatoes, onion, bread] flexible foodtype=soup
+ 53  2020 ms ok   catalog+live  0 results, judged 0  [pasta, mushrooms, bread] strict texture=crispy
+ 54  1511 ms ok   catalog       7 results, judged 10  [shrimp, cheese] flexible flavor=sweet
+ 55  1358 ms ok   catalog      10 results, judged 10  [tofu] flexible
+ 56  1438 ms ok   catalog      10 results, judged 10  [chicken, tomatoes] flexible
+ 57  1333 ms ok   catalog       9 results, judged 9  [carrots] strict
+ 58  1623 ms ok   catalog      10 results, judged 10  [beef, egg, tomatoes] flexible flavor=spicy
+ 59  2308 ms ok   catalog+live 10 results, judged 10  [flour, spinach, bread] flexible foodtype=soup
+ 60  2460 ms ok   catalog+live  4 results, judged 10  [beef, black beans, salmon] flexible texture=crispy
+ 61  2466 ms ok   catalog+live  5 results, judged 10  [milk, rice, tofu, cheese, garlic, lemon, chicken] flexible flavor=sweet
+ 62  1282 ms ok   catalog      10 results, judged 10  [black beans] flexible
+ 63  2409 ms ok   catalog+live 10 results, judged 10  [bread, banana, lemon, mushrooms] flexible
+ 64  1504 ms ok   catalog      10 results, judged 10  [cheese, apples] flexible
+Recipe judging: 5 of 5 batches failed (The operation was aborted due to timeout)
+ 65  2820 ms ok   catalog+live 10 results, judged 0  [corn, spinach, onion, pasta, sugar, cheese, potatoes, shrimp, apples, carrots] flexible flavor=spicy
+ 66  2448 ms ok   catalog+live  5 results, judged 10  [mushrooms, zucchini, tomatoes, spinach] flexible foodtype=soup
+ 67  1504 ms ok   catalog      10 results, judged 10  [sugar, bread] flexible texture=crispy
+ 68  2423 ms ok   catalog+live  1 results, judged 10  [bread, cheese, pasta, potatoes] flexible flavor=sweet
+ 69  2439 ms ok   catalog+live 10 results, judged 10  [shrimp, pasta, milk, lemon, onion, apples, salmon] flexible
+ 70  2408 ms ok   catalog+live 10 results, judged 10  [corn, flour, cheese, salmon] flexible
+ 71  1603 ms ok   catalog      10 results, judged 10  [garlic, black beans, corn] flexible
+ 72  2309 ms ok   catalog+live  0 results, judged 0  [tomatoes, chicken, potatoes] strict flavor=spicy
+ 73  2412 ms ok   catalog+live  9 results, judged 10  [beef, apples, sugar, zucchini] flexible foodtype=soup
+ 74  1443 ms ok   catalog      10 results, judged 10  [garlic, mushrooms] flexible texture=crispy
+ 75  1355 ms ok   catalog       6 results, judged 10  [potatoes] flexible flavor=sweet
+ 76  1289 ms ok   catalog       8 results, judged 8  [lemon] strict
+ 77  1985 ms ok   catalog+live  1 results, judged 1  [bacon, spinach] strict
+ 78  1526 ms ok   catalog      10 results, judged 10  [bread, egg] flexible
+ 79  1481 ms ok   catalog      10 results, judged 10  [black beans] flexible flavor=spicy
+ 80  2310 ms ok   catalog+live  0 results, judged 0  [garlic, butter, carrots, tomatoes] strict foodtype=soup
+Recipe judging: 5 of 5 batches failed (The operation was aborted due to timeout)
+ 81  2822 ms ok   catalog+live 10 results, judged 0  [rice, beef, tomatoes, apples, broccoli, corn, potatoes] flexible texture=crispy
+ 82  1245 ms ok   catalog      10 results, judged 10  [garlic] flexible flavor=sweet
+ 83  1337 ms ok   catalog      10 results, judged 10  [apples] flexible
+ 84  2348 ms ok   catalog+live 10 results, judged 10  [mushrooms, oats, butter, flour] flexible
+Recipe judging: 5 of 5 batches failed (The operation was aborted due to timeout)
+ 85  2821 ms ok   catalog+live 10 results, judged 0  [tofu, tomatoes, carrots, mushrooms, corn, egg, garlic, bread, spinach, chicken] flexible
+ 86  1215 ms ok   catalog      10 results, judged 10  [tofu] flexible flavor=spicy
+ 87  1481 ms ok   catalog      10 results, judged 10  [flour, oats] flexible foodtype=soup
+ 88  2307 ms ok   catalog+live  0 results, judged 0  [pasta, bread] strict texture=crispy
+ 89  1894 ms ok   catalog+live  1 results, judged 1  [milk, oats] strict flavor=sweet
+ 90  1266 ms ok   catalog      10 results, judged 10  [bacon] flexible
+ 91  1413 ms ok   catalog      10 results, judged 10  [onion, mushrooms] flexible
+ 92  2301 ms ok   catalog+live  0 results, judged 0  [black beans] strict
+ 93  2490 ms ok   catalog+live  6 results, judged 10  [oats, potatoes, sugar, milk, pasta, spinach] flexible flavor=spicy
+ 94  1290 ms ok   catalog      10 results, judged 10  [bread] flexible foodtype=soup
+ 95  2301 ms ok   catalog+live  0 results, judged 0  [corn, cheese, bacon] strict texture=crispy
+ 96  1549 ms ok   catalog       9 results, judged 10  [zucchini, salmon] flexible flavor=sweet
+ 97  2480 ms ok   catalog+live 10 results, judged 10  [pasta, garlic, broccoli, mushrooms, butter, egg] flexible
+ 98  1330 ms ok   catalog      10 results, judged 10  [butter] flexible
+ 99  1315 ms ok   catalog      10 results, judged 10  [sugar] flexible
+100  2306 ms ok   catalog+live  0 results, judged 0  [lemon, shrimp, flour] strict flavor=spicy
+
+| Measure | Value |
+| --- | --- |
+| Searches | 100 |
+| Within 3 s | 100 (100%), QR-01 needs 95% |
+| Median / 95th percentile / max | 2269 / 2728 / 2822 ms |
+| Answered by catalog+live | 53 searches, 53 within 3 s, median 2408 ms |
+| Answered by catalog | 47 searches, 47 within 3 s, median 1428 ms |
+| Searches with 0 results | 17 |
+| Searches the AI judged | 80 |
+
+[exited with code 0]

@@ -4,3 +4,5 @@ node_modules/
 !.env.example
 # Tracked template (no secrets): env.example
 !env.example
+# Local catalog and embeddings.
+data/

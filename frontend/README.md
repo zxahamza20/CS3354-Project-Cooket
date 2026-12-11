@@ -30,18 +30,18 @@ Open **http://localhost:5173**. Keep the frontend and backend running while sear
 1. Enter ingredients separated by commas or choose an example.
 2. Choose Flexible mode to allow extra ingredients, or Strict mode to use the listed ingredients plus water, oil, salt, and pepper.
 3. Optionally enter flavor, food type, and texture preferences.
-4. Select Search recipes.
+4. Choose Best match or Most popular, then select Search recipes to open the results page.
 5. Expand Recipe details to read ingredients and instructions, or follow the original recipe link.
 
 The page displays loading, no-results, and error messages. Sign in with Google before searching.
 
 ## Backend connection
 
-The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the returned `recipes` array. See the [scraper documentation](../docs/Scraper.md) for the response format.
+The frontend calls `GET /api/webscrape` with `ingredients`, `mode`, `sort`, and any optional `flavor`, `foodtype`, and `texture` values. It displays the ranked recipes and available preference results. [Scraper API format](../docs/Scraper%20Docs/Scraper.md)
 
 During development, Vite forwards `/api` and `/health` requests to http://localhost:3000. If the backend port changes, update the proxy in `vite.config.ts`.
 
-The match score shows the percentage of the user's ingredients used in a recipe. It does not show whether the user has every ingredient the recipe requires. Preferences currently break ties between recipes with equal scores.
+The match score shows the percentage of the user's ingredients used in a recipe. Cards list additional ingredients separately. When enabled, Nemotron evaluates flavor, food type, and texture preferences against existing recipes.
 
 ## Recipe units
 

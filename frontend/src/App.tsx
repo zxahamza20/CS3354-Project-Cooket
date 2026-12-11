@@ -22,6 +22,14 @@ interface SearchResult {
   userId: string;
   recipes: Recipe[];
   error?: string;
+  meta?: {
+    ai: {
+      enabled: boolean;
+      judged: number;
+      filteredOut: { title: string; reason: string }[];
+      dishes: string[];
+    };
+  };
 }
 
 function readRecipeSearch(): RecipeSearch | null {
@@ -59,14 +67,18 @@ export default function App() {
   const showingResults = recipeSearch !== null && !showingFavorites;
   const activeResult = result?.search === recipeSearch && result?.userId === userId ? result : null;
   const recipes = activeResult?.recipes ?? [];
+  const ai = activeResult?.meta?.ai;
   const searching = showingResults && (session === undefined || (!!userId && !activeResult));
+  const emptyResultsMessage = new URLSearchParams(recipeSearch?.query).get("mode") === "strict"
+    ? "No recipes found that use only these ingredients. Try Flexible mode."
+    : "No recipes found. Try fewer ingredients.";
   const resultsMessage = searching
     ? "Searching recipes…"
     : !userId
       ? "Sign in with Google to search for recipes."
       : activeResult?.error || (recipes.length
         ? "Check each recipe for extra ingredients."
-        : "No recipes found. Try fewer ingredients or Flexible mode.");
+        : emptyResultsMessage);
 
   useEffect(() => {
     if (!supabase) {
@@ -114,7 +126,9 @@ export default function App() {
         const payload = await response.json().catch(() => null);
         if (!response.ok) throw new Error(payload?.error || "Search failed. Please try again.");
         if (!Array.isArray(payload?.recipes)) throw new Error("Could not load recipes. Please try again.");
-        if (!controller.signal.aborted) setResult({ search, userId: account, recipes: payload.recipes });
+        if (!controller.signal.aborted) {
+          setResult({ search, userId: account, recipes: payload.recipes, meta: payload.meta });
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         const message = error instanceof TypeError
@@ -148,6 +162,8 @@ export default function App() {
       setIngredients(recipeSearch.ingredients);
       const form = ingredientInput.current?.form;
       if (form) {
+        const sort = form.elements.namedItem("sort");
+        if (sort instanceof HTMLSelectElement) sort.value = params.get("sort") ?? "best";
         for (const input of form.querySelectorAll<HTMLInputElement>('input[name="mode"]')) {
           input.checked = input.value === params.get("mode");
         }
@@ -220,6 +236,7 @@ export default function App() {
     const params = new URLSearchParams({
       ingredients: values.join(","),
       mode: String(data.get("mode")),
+      sort: String(data.get("sort") ?? "best"),
     });
 
     for (const key of ["flavor", "foodtype", "texture"]) {
@@ -464,6 +481,14 @@ export default function App() {
 
             </details>
 
+            <label htmlFor="sort" className="mb-6 block text-xs font-semibold">
+              Sort by
+              <select id="sort" name="sort" className="field" defaultValue={formDefaults.get("sort") ?? "best"}>
+                <option value="best">Best match</option>
+                <option value="popular">Most popular (site ratings)</option>
+              </select>
+            </label>
+
             <button
               disabled={searching}
               type="submit"
@@ -510,6 +535,31 @@ export default function App() {
             >
               {formMessage || resultsMessage}
             </p>
+
+            {ai?.enabled && (ai.judged > 0 || ai.dishes.length > 0) && (
+              <div className="mb-6 rounded-[10px] border border-line bg-sage px-4 py-3 text-[12px] leading-relaxed">
+                {ai.judged > 0 && (
+                  <p>
+                    Nemotron checked {ai.judged} recipe{ai.judged === 1 ? "" : "s"} against your preferences.
+                  </p>
+                )}
+                {ai.dishes.length > 0 && <p>Search ideas included {ai.dishes.join(", ")}.</p>}
+                {ai.filteredOut.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="text-xs font-semibold">
+                      {ai.filteredOut.length} recipe{ai.filteredOut.length === 1 ? "" : "s"} filtered out
+                    </summary>
+                    <ul className="mt-2 list-disc pl-5">
+                      {ai.filteredOut.map((item, index) => (
+                        <li key={`${item.title}-${index}`}>
+                          <span className="font-semibold">{item.title}</span> — {item.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-5 sm:grid-cols-2" aria-busy={searching}>
               {recipes.map((recipe, i) => (

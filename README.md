@@ -1,11 +1,11 @@
 # Cooket
 
-Cooket finds recipes using the ingredients you enter. The React frontend sends searches to the Express backend, which searches recipe sites and extracts recipe details.
+Cooket finds existing recipes using the ingredients you enter. The Express API searches a recipe catalog, scrapes recipe sources as needed, and can use NVIDIA Nemotron to rank results against your preferences.
 
 ## Project folders
 
 - `frontend/`: React, TypeScript, Vite, and Tailwind CSS interface.
-- `backend/`: Express API, web scraper, and Supabase recipe storage (`backend/db/`).
+- `backend/`: Express API, web scraper, Nemotron integration, and Supabase recipe and favorites storage.
 - `docs/`: project documents and scraper documentation.
 - `spikes/`: architecture spike artifacts.
 
@@ -13,6 +13,7 @@ Cooket finds recipes using the ingredients you enter. The React frontend sends s
 
 - Node.js 22.9 or newer and npm.
 - A Tavily API key.
+- An optional NVIDIA API key for preference ranking and catalog embeddings.
 - The team's Supabase project URL, publishable key, and backend secret key for Google sign-in and recipe storage.
 - Playwright Chromium, installed using the command below.
 
@@ -24,7 +25,7 @@ Run all commands from the repository folder, `CS3354-Project-Cooket`. Install de
 
 ```sh
 cd backend
-npm install
+npm ci
 npx playwright install chromium
 ```
 
@@ -34,9 +35,11 @@ Copy `backend/env.example` to `backend/.env.local`, then fill in the team keys (
 TAVILY_API_KEY=your-key-here
 SUPABASE_URL=https://your-project-id.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_your_key_here
+# Optional
+NVIDIA_API_KEY=
 ```
 
-The Supabase settings are required for signed-in searches. See the [database documentation](docs/Database.md) for table setup and `npm run seed`.
+The Supabase settings are required for signed-in searches. See the [database documentation](docs/Database.md) for table setup, catalog seeding, and the demo fixtures.
 
 Keep `.env.local` local and do not commit it. If both `.env.local` and `.env` exist, values in `.env` take precedence.
 
@@ -61,7 +64,7 @@ From the repository folder in a second terminal:
 
 ```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -72,8 +75,9 @@ Open **http://localhost:5173** and keep both terminals running. Dependency and C
 - Comma-separated ingredient input and example ingredient lists.
 - Flexible and strict search modes.
 - Optional flavor, food type, and texture preferences.
-- Recipe results with ingredient match scores, ingredients, instructions, and source links.
-- Save recipes to your account and reopen them in Favorites. Apply `backend/db/favorites.sql` to the Supabase project first.
+- Sort by best match or source-site popularity when ratings are available.
+- A dedicated results page with ingredient match scores, recipe details, and recipe-unit selection.
+- Favorites with JSON import and export. Apply `backend/db/favorites.sql` to the Supabase project first.
 - Loading, empty-result, and error messages.
 - Responsive cream and green interface.
 
@@ -101,6 +105,6 @@ npx playwright install --with-deps chromium
 npm start
 ```
 
-Set the frontend variables before building, and set the backend variables before starting Express. Configure the host's HTTPS URL in Supabase Auth's redirect allow list for Google sign-in. Express serves the built site at `/` and the API at `/api/webscrape` on the same origin. The host can set `PORT`. Check `/health`, then sign in through the hosted site and submit a recipe search.
+Set the frontend variables before building, and set the backend variables before starting Express. Configure the host's HTTPS URL in Supabase Auth's redirect allow list for Google sign-in. Express serves the built site at `/` and `/recipes`, with the API on the same origin. The host can set `PORT`. Check `/health`, then sign in through the hosted site and submit a recipe search.
 
-See [frontend instructions](frontend/README.md) for source files and API integration, [scraper documentation](docs/Scraper.md) for backend setup and the API format, and [database documentation](docs/Database.md) for recipe storage.
+See the [frontend instructions](frontend/README.md), [scraper documentation](docs/Scraper%20Docs/Scraper.md), and [database documentation](docs/Database.md) for setup and implementation details.

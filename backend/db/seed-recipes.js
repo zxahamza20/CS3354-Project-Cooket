@@ -2,7 +2,7 @@
  * Upserts a small fixture catalog so teammates can demo a cache hit without scraping.
  * Needs SUPABASE_URL and SUPABASE_SECRET_KEY. Never commits keys.
  *
- * Run from backend/: npm run seed
+ * Run from backend/: npm run seed:demo
  */
 import { supabase } from "./client.js";
 import { createRecipeStore } from "./recipeStore.js";

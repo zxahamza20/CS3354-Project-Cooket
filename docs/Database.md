@@ -31,14 +31,14 @@ Use the project URL from Supabase Project Settings → API. The backend key star
 
 To set up a new Supabase project, run `backend/db/schema.sql` and `backend/db/favorites.sql` in the Supabase SQL Editor. An existing Cooket project only needs the new `favorites.sql` migration to enable favorites.
 
-Optional: after the keys work, seed a small demo catalog so a cache hit can be shown without scraping:
+Use `npm run seed` from `backend/` to populate the catalog from recipe sources. For a test database, `npm run seed:demo` adds a small synthetic catalog without scraping:
 
 ```
 cd backend
-npm run seed
+npm run seed:demo
 ```
 
-Then a signed-in search for `pasta, tomatoes, garlic` should be answered from stored recipes.
+After seeding the test database, restart the backend to refresh its in-memory catalog. A signed-in search for `pasta, tomatoes, garlic` should then use the stored recipes.
 
 ## Schema
 
@@ -65,13 +65,16 @@ The private `favorites` table stores a copy of each saved recipe's URL, title, i
 
 ## How a search uses it
 
+> **Update (Dec 2026):** Searches no longer call `findStoredRecipes()` directly. At startup the server loads every stored recipe with `loadAllRecipes()` into an in-memory catalog (`backend/catalog/`), searches that copy with exact matching plus Nemotron embeddings, and saves new recipes through `saveRecipes()` and a local file mirror. The 3-full-matches rule below still decides whether to scrape live. See [Decisions SD-07](Scraper%20Docs/Decisions.md#sd-07-in-memory-recipe-catalog-with-embeddings-supabase-plus-a-local-file-mirror). The description below is the original design, and `findStoredRecipes()` is kept for `spikes/S-01`.
+
 Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape.js.
 
 - client.js: creates the Supabase client, or null if the keys aren't set
 - recipes.js / recipeStore.js: `findStoredRecipes()` and `saveRecipes()` (store factory used by tests)
 - schema.sql: the table, RLS and grants
-- seed-recipes.js: fixture catalog for demos (`npm run seed`)
+- seed-recipes.js: fixture catalog for demos (`npm run seed:demo`)
 - test/recipes.test.js: risk-relevant unit tests for the store (`npm test`)
+- test-live/recipes.test.js: optional live test that writes three fixture rows (`npm run test:live`)
 
 1. `findStoredRecipes()` loads up to 50 stored recipes whose `ingredients_search` contains any of the searched ingredients, with plural endings dropped so "tomatoes" also finds "tomato".
 2. Those candidates go through `rankRecipes()` from score.js. If at least 3 of them get a matchScore of 100 (`MIN_FULL_MATCHES`), they're returned, no scraping. Using score.js here means the database and the results always agree on what counts as a match.
@@ -79,7 +82,7 @@ Code is in backend/db, called from `scrapeRecipes()` in backend/routes/webscrape
 
 Recipes are saved before ranking because `rankRecipes()` drops the `text` field, and stored recipes need it for tie-breaking like scraped ones.
 
-If a lookup or save fails, it's logged in the server console and the search carries on with live scraping, so Supabase being down slows searches but never fails them (risk R1). The API format doesn't change, see Scraper.md.
+If the catalog cannot load from Supabase, it tries its local recipe file. Signed-in searches still depend on Supabase Auth. [Scraper API format](Scraper%20Docs/Scraper.md)
 
 ## Design decisions
 
